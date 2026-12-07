@@ -17,8 +17,13 @@ enum SourceFinder {
 
     /// point: where the drag ended, in Cocoa screen coordinates (origin bottom-left).
     static func find(at point: NSPoint, text: String) -> CaptureSource {
+        guard let win = windowUnder(point) else { return CaptureSource() }
+        return details(win, text: text)
+    }
+
+    /// The slower part: asks the browser for its URL, or the app for its document path.
+    static func details(_ win: WindowInfo, text: String) -> CaptureSource {
         var src = CaptureSource()
-        guard let win = windowUnder(point) else { return src }
         src.app = win.owner
         src.windowTitle = win.title
         if chromeLike.contains(win.owner) || win.owner == "Safari" {

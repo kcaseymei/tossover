@@ -229,16 +229,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let endPoint = NSEvent.mouseLocation   // where the drag ended
                 guard let image = NSImage(contentsOfFile: path),
                       let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
-                let text = Self.recognize(cg)
-                let source = SourceFinder.find(at: endPoint, text: text)
                 if newTray { self.forceNewTray = true }   // only once the capture really happened
-                self.addToTray(text: text, image: URL(fileURLWithPath: path), source: source)
+                // The card comes up at once with what is known already (app and window title);
+                // recognition runs in the background, then the URL / file path lookup.
+                let win = SourceFinder.windowUnder(endPoint)
+                var source = CaptureSource()
+                source.app = win?.owner ?? ""; source.windowTitle = win?.title ?? ""
+                guard let (t, n) = self.addToTray(text: CaptureCard.pendingText, image: URL(fileURLWithPath: path), source: source) else { return }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let text = Self.recognize(cg)
+                    DispatchQueue.main.async {
+                        t.modify(n) { $0.text = text }
+                        self.card.textArrived(n, in: t)
+                        self.trayWindow.reload()
+                        DispatchQueue.main.async {   // after the text is on screen: this lookup can take a moment
+                            if let win {
+                                let d = SourceFinder.details(win, text: text)
+                                t.modify(n) { $0.url = d.url; $0.jumpLink = d.jumpLink; $0.filePath = d.filePath }
+                                self.trayWindow.reload()
+                            }
+                            self.updateClipboard()
+                        }
+                    }
+                }
             }
         }
         try? task.run()
     }
 
-    func addToTray(text: String, image: URL, source: CaptureSource) {
+    @discardableResult
+    func addToTray(text: String, image: URL, source: CaptureSource) -> (Tray, Int)? {
         var c = Capture()
         c.app = source.app; c.windowTitle = source.windowTitle
         c.url = source.url; c.jumpLink = source.jumpLink; c.filePath = source.filePath
@@ -254,6 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         trayWindow.tray = t
         updateClipboard()
         card.show(c, in: t, previousApp: appBeforeCapture)
+        return (t, c.n)
     }
 
     @objc func grab() {

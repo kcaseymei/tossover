@@ -75,11 +75,8 @@ enum TrayStore {
         return "\(c.app.isEmpty ? "未知来源" : c.app) \(fmt("HH:mm", d))"
     }
 
-    static func sourceKey(_ c: Capture) -> String {
-        if let u = c.url { return u.components(separatedBy: "#").first ?? u }
-        if let f = c.filePath { return f }
-        return c.app + "|" + cleanTitle(c.windowTitle)
-    }
+    /// App + window title: known the moment a capture is made (URL and file path arrive later).
+    static func sourceKey(_ c: Capture) -> String { c.app + "|" + cleanTitle(c.windowTitle) }
 
     /// "2026-12-07 · How to fix your entire life in 1 day 等 3 个来源"
     static func autoTitle(_ m: TrayMeta) -> String {
@@ -194,7 +191,9 @@ final class Tray {
     private(set) var dir: URL
     private(set) var meta: TrayMeta
     var text: String
-    private var rendered: [Int: String] = [:]   // block of capture n as last written, for later edits from the card
+    private var rendered: [Int: String] = [:]   // block of capture n as last written, for later changes
+    private var captures: [Int: Capture] = [:]  // captures added since the app started
+    func capture(_ n: Int) -> Capture? { captures[n] }
     var file: URL { dir.appendingPathComponent(TrayStore.fileName) }
     var isFetched: Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("fetched").path) }
 
@@ -238,19 +237,23 @@ final class Tray {
         if !meta.titleEdited { meta.title = TrayStore.autoTitle(meta) }
         let block = TrayStore.render(c)
         rendered[c.n] = block
+        captures[c.n] = c
         text = TrayStore.setHeading(TrayStore.insertBeforeAsk(text, block), meta.title)
         save()
         return c
     }
 
-    /// Rewrites a capture's block after its text or note changed in the card.
+    /// Changes capture n (recognized text arriving, a note or a text fix from the card) and rewrites its block.
     /// false when the block is no longer there as written (edited by hand in the tray window).
     @discardableResult
-    func update(_ c: Capture) -> Bool {
-        guard let old = rendered[c.n], let r = text.range(of: old, options: .backwards) else { return false }
+    func modify(_ n: Int, _ change: (inout Capture) -> Void) -> Bool {
+        guard var c = captures[n], let old = rendered[n], let r = text.range(of: old, options: .backwards) else { return false }
+        change(&c)
         let block = TrayStore.render(c)
+        captures[n] = c
+        guard block != old else { return true }
         text.replaceSubrange(r, with: block)
-        rendered[c.n] = block
+        rendered[n] = block
         save()
         return true
     }
@@ -266,6 +269,7 @@ final class Tray {
             // Screenshot paths inside the text follow the folder.
             text = text.replacingOccurrences(of: dir.path + "/", with: target.path + "/")
             for (n, b) in rendered { rendered[n] = b.replacingOccurrences(of: dir.path + "/", with: target.path + "/") }
+            for n in captures.keys { captures[n]!.shot = captures[n]!.shot.replacingOccurrences(of: dir.path + "/", with: target.path + "/") }
             dir = target
         }
         save()

@@ -1,7 +1,7 @@
 // The capture card: a small panel in the bottom-right corner right after a capture.
 // It shows the first recognized line (click it to edit the text) and a note field that
 // takes the keyboard, so Handy (hold Right Option) pastes a spoken note into it.
-// Left alone it closes after 3 seconds and the keyboard goes back to the app in front before.
+// Left alone it closes after 6 seconds and the keyboard goes back to the app in front before.
 import AppKit
 
 /// A menu-bar app has no Edit menu, so ⌘V / ⌘C / ⌘X / ⌘A / ⌘Z would do nothing in its text fields.
@@ -30,7 +30,8 @@ final class CardPanel: EditKeysPanel {
 
 final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     static let width: CGFloat = 380
-    static let idle: TimeInterval = 3          // nothing happening, or since the last change
+    static let idle: TimeInterval = 6          // nothing happening, or since the last change
+    static let pendingText = "（正在识别…）"     // shown until the recognized text arrives
     static let afterSpeaking: TimeInterval = 8 // Option released: Handy still has to transcribe and paste
 
     var onChange: (() -> Void)?   // the tray text changed
@@ -38,7 +39,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     private var panel: CardPanel?
     private var tray: Tray?
-    private var capture = Capture()
+    private var n = 0             // which capture of the tray the card is about
     private var previousApp: NSRunningApplication?
     private var timer: Timer?
     private var deadline = Date()
@@ -57,12 +58,12 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     func show(_ c: Capture, in tray: Tray, previousApp: NSRunningApplication?) {
         close(returnFocus: false)
         build()
-        self.capture = c
+        self.n = c.n
         self.tray = tray
         if let p = previousApp, p.processIdentifier != ProcessInfo.processInfo.processIdentifier { self.previousApp = p }
         header.stringValue = "已放进盘里 · 材料 \(c.n)"
-        setFirstLine()
         editor.string = c.text
+        setFirstLine()
         editorScroll.isHidden = true
         note.stringValue = ""
         pinned = false
@@ -78,6 +79,14 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     @objc func done() { close(returnFocus: true) }
+
+    /// The recognized text arrived for capture n: show it and give Casey the full time to look at it.
+    func textArrived(_ n: Int, in tray: Tray) {
+        guard n == self.n, tray === self.tray, let c = tray.capture(n) else { return }
+        if editor.string == Self.pendingText { editor.string = c.text }
+        setFirstLine()
+        deadline = max(deadline, Date().addingTimeInterval(Self.idle))
+    }
 
     /// Development: presses ⌘<key> on the card the way Handy's paste arrives.
     func pressCommand(_ key: String, keyCode: UInt16) -> Bool {
@@ -136,12 +145,14 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     private func commit() {
-        guard let tray else { return }
-        var c = capture
-        c.note = note.stringValue
-        if !editorScroll.isHidden { c.text = editor.string.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard c.note != capture.note || c.text != capture.text else { return }
-        if tray.update(c) { capture = c; setFirstLine(); onChange?() }
+        guard let tray, let before = tray.capture(n) else { return }
+        let newNote = note.stringValue
+        var newText = before.text
+        if !editorScroll.isHidden && editor.string != Self.pendingText {
+            newText = editor.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard newNote != before.note || newText != before.text else { return }
+        if tray.modify(n, { $0.note = newNote; $0.text = newText }) { setFirstLine(); onChange?() }
     }
 
     @objc private func editText() {
@@ -152,7 +163,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     private func setFirstLine() {
-        let line = capture.text.components(separatedBy: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let line = (tray?.capture(n)?.text ?? "").components(separatedBy: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         firstLine.title = line ?? "（没认出文字，点这里补）"
     }
 

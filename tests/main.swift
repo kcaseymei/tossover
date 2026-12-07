@@ -34,11 +34,12 @@ check(tray.text.contains("来源：https://example.com/life\n跳到原文：http
 check(tray.text.hasSuffix("\n\n## 我的要求\n"), "ask section stays last")
 
 // Note from the card
-var c1n = c1; c1n.note = "这段是重点"
-check(tray.update(c1n), "note update finds the block")
+check(tray.modify(1) { $0.note = "这段是重点" }, "note update finds the block")
 check(tray.text.contains("批注：这段是重点\n\n## 我的要求"), "note under 批注")
-c1n.text = "First line fixed"
-check(tray.update(c1n) && tray.text.contains("> First line fixed\n\n批注：这段是重点"), "text edit keeps note")
+check(tray.modify(1) { $0.text = "First line fixed" } && tray.text.contains("> First line fixed\n\n批注：这段是重点"), "text edit keeps note")
+// URL found after the card is already up (recognition and source lookup run in the background)
+check(tray.modify(1) { $0.url = "https://example.com/life"; $0.jumpLink = "https://example.com/life#:~:text=x" }
+      && tray.text.contains("跳到原文：https://example.com/life#:~:text=x\n截图：") && tray.text.contains("批注：这段是重点"), "late source details keep the note")
 
 // Second capture from the same page, third from another source
 var b = a; b.url = "https://example.com/life#part2"; b.text = "more"
@@ -85,8 +86,7 @@ check(tray.dir.lastPathComponent == "人生重启 笔记" && !FileManager.defaul
 check(tray.text.hasPrefix("# 人生重启/笔记\n") && tray.text.contains("截图：\(tray.dir.path)/1.png") && !tray.text.contains(oldDir.path), "paths rewritten")
 tray.add(p, now: t0.addingTimeInterval(300))
 check(tray.meta.title == "人生重启/笔记", "own title is not overwritten")
-var c3n = c3; c3n.shot = c3.shot.replacingOccurrences(of: oldDir.path, with: tray.dir.path); c3n.note = "after rename"
-check(tray.update(c3n), "card edit still works after rename")
+check(tray.modify(3) { $0.note = "after rename" } && tray.text.contains("截图：\(tray.dir.path)/3.png\n\n> pdf text\n\n批注：after rename"), "card edit still works after rename")
 
 // Disk listing (what the MCP server reads)
 let all = TrayStore.list()
