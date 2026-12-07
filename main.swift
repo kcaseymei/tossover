@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var newTrayHotKeyRef: EventHotKeyRef?
     var forceNewTray = false          // the next capture starts a new tray
     var previousItem: NSMenuItem!
+    var openItem: NSMenuItem!
     var fullTextItem: NSMenuItem!
     /// What goes on the clipboard after each capture: false = one line pointing at the tray file, true = the whole text.
     var clipboardFullText: Bool {
@@ -35,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "框选识别文字  ⌘⇧2", action: #selector(grab), keyEquivalent: "")
         menu.addItem(withTitle: "框选放进收集盘  ⌘⇧1", action: #selector(grabToBasket), keyEquivalent: "")
         menu.addItem(withTitle: "框选放进新的一盘  ⌘⌥⇧1", action: #selector(grabToNewTray), keyEquivalent: "")
-        menu.addItem(withTitle: "打开收集盘", action: #selector(openBasket), keyEquivalent: "")
+        openItem = menu.addItem(withTitle: "打开收集盘", action: #selector(openBasket), keyEquivalent: "")
         previousItem = menu.addItem(withTitle: "上一盘", action: #selector(reopenPrevious), keyEquivalent: "")
         menu.addItem(.separator())
         fullTextItem = menu.addItem(withTitle: "剪贴板放全文（不勾 = 放托盘文件路径）", action: #selector(toggleFullText), keyEquivalent: "")
@@ -187,10 +188,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         fullTextItem.state = clipboardFullText ? .on : .off
+        func short(_ t: String) -> String { t.count > 36 ? String(t.prefix(36)) + "…" : t }
+        // Name the current tray, so it is clear which one captures go into.
+        if let t = tray, !forceNewTray {
+            let startsNew = t.isStale() ? "（下次截取开新盘）" : ""
+            openItem.title = "打开收集盘：\(short(t.meta.title)) · \(t.meta.count) 段\(startsNew)"
+        } else {
+            openItem.title = "打开收集盘（空，下次截取开新盘）"
+        }
         if let p = previousTray {
-            var name = p.meta.title
-            if name.count > 36 { name = String(name.prefix(36)) + "…" }
-            previousItem.title = "上一盘：\(name)"
+            let name = short(p.meta.title)
+            previousItem.title = "上一盘：\(name) · \(p.meta.count) 段"
             previousItem.isEnabled = true
         } else {
             previousItem.title = "上一盘"
