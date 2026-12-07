@@ -15,7 +15,29 @@ enum Formatter {
     static let sentenceEnd: Set<Character> = ["。", "！", "？", "!", "?", "：", ":", "”", "」", "』", "；", ";", "…"]
 
     /// aspect = image width / height, so line heights can be compared with x positions.
-    static func format(_ raw: [OCRLine], aspect: CGFloat = 1) -> String {
+    static let loneMarkerRegex = try! NSRegularExpression(pattern: #"^\s*(?:[•·●○◦▪■▫◆◇►▸‣⁃\-*]|(?:\d{1,2}|[一二三四五六七八九十]{1,2})[.、．)）])\s*$"#)
+
+    /// Vision often reads the numbers of a list as their own column ("1." "2." … then the texts).
+    /// Puts each lone marker back in front of the text on the same row.
+    static func attachMarkers(_ raw: [OCRLine]) -> [OCRLine] {
+        var lines = raw
+        var drop = Set<Int>()
+        for (i, m) in raw.enumerated() where match(loneMarkerRegex, m.text) {
+            var best: Int?
+            for (j, l) in raw.enumerated() where j != i && !match(loneMarkerRegex, l.text) {
+                guard l.box.minX >= m.box.maxX - 0.005, l.box.midY > m.box.minY, l.box.midY < m.box.maxY else { continue }
+                if best == nil || l.box.minX < raw[best!].box.minX { best = j }
+            }
+            guard let j = best else { continue }
+            lines[j].text = m.text.trimmingCharacters(in: .whitespaces) + " " + lines[j].text
+            lines[j].box = lines[j].box.union(m.box)
+            drop.insert(i)
+        }
+        return lines.enumerated().filter { !drop.contains($0.offset) }.map { $0.element }
+    }
+
+    static func format(_ input: [OCRLine], aspect: CGFloat = 1) -> String {
+        let raw = attachMarkers(input)
         let allHeights = raw.map { $0.box.height }.sorted()
         let typical = allHeights.isEmpty ? 0 : allHeights[allHeights.count / 2]
         // 1. Drop noise: very unsure lines, lone non-CJK characters (icons read as "G"),

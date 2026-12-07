@@ -96,5 +96,18 @@ check(TrayStore.find(nil)?.dir.lastPathComponent == tray2.dir.lastPathComponent,
 let reread = Tray(opening: TrayStore.find("人生")!)
 check(reread?.text == tray.text && reread?.meta.count == 5, "reopened from disk")
 
+// OCR layout: list numbers read as their own column go back in front of their rows
+func L(_ t: String, _ x: CGFloat, _ row: Int, w: CGFloat = 0.8) -> OCRLine {
+    OCRLine(text: t, box: CGRect(x: x, y: 0.9 - CGFloat(row) * 0.1, width: w, height: 0.06), confidence: 1)
+}
+let listed = Formatter.format([
+    L("1.", 0.02, 1, w: 0.03), L("2.", 0.02, 2, w: 0.03), L("3.", 0.02, 4, w: 0.03),
+    L("First item ends here.", 0.08, 1), L("Second item is long and wraps onto", 0.08, 2), L("the next row.", 0.08, 3, w: 0.3),
+    L("Third item.", 0.08, 4, w: 0.3),
+], aspect: 2)
+check(listed == "1. First item ends here.\n2. Second item is long and wraps onto the next row.\n3. Third item.", "list numbers rejoin their rows: \(listed)")
+let plain = Formatter.format([L("第一段文字在这里结束。", 0.05, 1), L("第二段。", 0.05, 3, w: 0.3)], aspect: 2)
+check(plain == "第一段文字在这里结束。\n第二段。", "plain paragraphs unchanged")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)
