@@ -17,6 +17,8 @@ Mac menu-bar tool: box an area of the screen and get its text, or collect it int
 - Accessibility (menu: 允许读取本地文件路径…): file path for Preview, Word, VS Code and others. Optional.
 
 ## Status (2026-12-07)
+- Positioning (Casey, 2026-12-07): portfolio + personal use. Free and open source later; no paid version unless two weeks of own use and ~10 testers show steady weekly use.
+- Target users: people who read, watch and research and hand material to agents — not developer bug reports (crowded: ScreenClip, ClipFix, PromptShot, ContextClip).
 - Done: OCR + layout tidy, Chinese punctuation, start at login, stable signing, basket with source detection.
 - Not tested on the real screen yet: browser URL lookup, jump link in a real page, Handy dictation into the basket window.
 - Baskets are not written into kici-wiki automatically: Kici rules forbid automatic capture; save to Kici on request.
