@@ -37,7 +37,8 @@ Tools: `list_trays`, `get_tray` (latest or by name; returns the markdown and the
 - Done: OCR + layout tidy, Chinese punctuation, start at login, stable signing, source detection.
 - Done 2026-12-07 (v0.2): capture card with note field, single tray with automatic clipboard, automatic new tray (fetched / 30 min / ⌘⌥⇧1), automatic naming, 上一盘, MCP server.
 - Checked without the real screen: tray model (`./test.sh`), card appearance and automatic close with a made-up capture, same tray reused and new tray after a fetch, MCP tools by hand and from a real Claude Code client.
-- Not tested on the real screen yet: the ⌘⇧1 flow end to end, Handy dictation into the card (the card must stay open while Right Option is held and for 8 s after), typing in the card, keyboard returning to the reading app, ⌘⌥⇧1, browser URL lookup, jump link in a real page.
+- Confirmed by Casey on the real screen (2026-12-07): ⌘⇧1 capture into the tray, the card with the first recognized line, Handy dictation into the card's note field.
+- Not tested on the real screen yet: keyboard returning to the reading app, editing the text from the card, ⌘⌥⇧1, browser URL lookup, jump link in a real page.
 - Known limits: the folder keeps the name from the first capture (only the heading gains `等 N 个来源`), so a path already pasted stays valid; renaming the title in the tray window does rename the folder. A block edited by hand in the tray window can no longer be changed from the card.
 - Trays are not written into kici-wiki automatically: Kici rules forbid automatic capture; save to Kici on request.
 - Renamed TextGrab → 茶虫 (a mishearing of “查重”) → TossOver on 2026-12-07 ("Text Grab" exists on Windows; TossOver had no app or repo of the same name when checked; trademark and domain not checked). The bundle id stays `local.casey.textgrab` and the signing certificate keeps its old name, so granted permissions carry over.
