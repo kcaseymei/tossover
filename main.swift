@@ -1,6 +1,6 @@
 // 茶虫 (Chachong): press ⌘⇧2, drag a box on screen, the text inside goes to the clipboard.
 // Press ⌘⇧1 to add the box to the basket instead: text, screenshot and where it came from.
-// Menu-bar app. OCR runs locally with Apple's Vision framework (Chinese + English).
+// Menu-bar app. OCR runs locally with Apple's Vision framework (language detected automatically).
 import AppKit
 import Carbon.HIToolbox
 import ServiceManagement
@@ -120,7 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
-        request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
+        // Let Vision detect the language: covers Chinese, English, Japanese, Korean, European languages and more.
+        request.automaticallyDetectsLanguage = true
         try? VNImageRequestHandler(cgImage: image).perform([request])
         let lines = (request.results ?? []).compactMap { obs -> OCRLine? in
             guard let c = obs.topCandidates(1).first else { return nil }
