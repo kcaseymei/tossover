@@ -1,0 +1,219 @@
+// The capture card: a small panel in the bottom-right corner right after a capture.
+// It shows the first recognized line (click it to edit the text) and a note field that
+// takes the keyboard, so Handy (hold Right Option) pastes a spoken note into it.
+// Left alone it closes after 3 seconds and the keyboard goes back to the app in front before.
+import AppKit
+
+final class CardPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
+    static let width: CGFloat = 380
+    static let idle: TimeInterval = 3          // nothing happening, or since the last change
+    static let afterSpeaking: TimeInterval = 8 // Option released: Handy still has to transcribe and paste
+
+    var onChange: (() -> Void)?   // the tray text changed
+    var onClose: (() -> Void)?
+
+    private var panel: CardPanel?
+    private var tray: Tray?
+    private var capture = Capture()
+    private var previousApp: NSRunningApplication?
+    private var timer: Timer?
+    private var deadline = Date()
+    private var pinned = false    // the text editor is open: stay until dismissed
+
+    private var header: NSTextField!
+    private var firstLine: NSButton!
+    private var editorScroll: NSScrollView!
+    private var editor: NSTextView!
+    private var note: NSTextField!
+    private var stack: NSStackView!
+
+    var isOpen: Bool { panel?.isVisible ?? false }
+
+    /// previousApp: the app in front when the hotkey was pressed; it gets the keyboard back on close.
+    func show(_ c: Capture, in tray: Tray, previousApp: NSRunningApplication?) {
+        close(returnFocus: false)
+        build()
+        self.capture = c
+        self.tray = tray
+        if let p = previousApp, p.processIdentifier != ProcessInfo.processInfo.processIdentifier { self.previousApp = p }
+        header.stringValue = "已放进盘里 · 材料 \(c.n)"
+        setFirstLine()
+        editor.string = c.text
+        editorScroll.isHidden = true
+        note.stringValue = ""
+        pinned = false
+        layout()
+        // The panel takes the keyboard without making TossOver the active app, so the app
+        // being read stays in front; activate() is the fallback when macOS refuses that.
+        panel!.makeKeyAndOrderFront(nil)
+        if !panel!.isKeyWindow { NSApp.activate(ignoringOtherApps: true); panel!.makeKeyAndOrderFront(nil) }
+        panel!.makeFirstResponder(note)
+        deadline = Date().addingTimeInterval(Self.idle)
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
+    }
+
+    @objc func done() { close(returnFocus: true) }
+
+    func close(returnFocus: Bool) {
+        guard let p = panel, p.isVisible else { return }
+        timer?.invalidate(); timer = nil
+        commit()
+        let hadKeyboard = p.isKeyWindow
+        p.orderOut(nil)
+        // Only pull the earlier app forward when the card still had the keyboard:
+        // if Casey already clicked somewhere else, leave her there.
+        if returnFocus && hadKeyboard { previousApp?.activate() }
+        onClose?()
+    }
+
+    // MARK: timing
+
+    private func tick() {
+        guard let p = panel, p.isVisible else { return }
+        let now = Date()
+        if pinned { return }
+        // Option held = Handy is listening. Keep the card open, and after release wait for the paste.
+        if CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate) {
+            deadline = max(deadline, now.addingTimeInterval(Self.afterSpeaking))
+        }
+        if p.frame.contains(NSEvent.mouseLocation) { deadline = max(deadline, now.addingTimeInterval(1.5)) }
+        if now > deadline { close(returnFocus: true) }
+    }
+
+    // MARK: edits
+
+    func controlTextDidChange(_ obj: Notification) {
+        deadline = Date().addingTimeInterval(Self.idle)
+        commit()
+        layout()
+    }
+
+    func textDidChange(_ notification: Notification) { commit() }
+
+    /// Return or Esc in the note field closes the card; Esc in the text editor too.
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        if sel == #selector(NSResponder.insertNewline(_:)) || sel == #selector(NSResponder.cancelOperation(_:)) {
+            done(); return true
+        }
+        return false
+    }
+    func textView(_ textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        if sel == #selector(NSResponder.cancelOperation(_:)) { done(); return true }
+        return false
+    }
+
+    private func commit() {
+        guard let tray else { return }
+        var c = capture
+        c.note = note.stringValue
+        if !editorScroll.isHidden { c.text = editor.string.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard c.note != capture.note || c.text != capture.text else { return }
+        if tray.update(c) { capture = c; setFirstLine(); onChange?() }
+    }
+
+    @objc private func editText() {
+        pinned = true
+        editorScroll.isHidden = false
+        layout()
+        panel?.makeFirstResponder(editor)
+    }
+
+    private func setFirstLine() {
+        let line = capture.text.components(separatedBy: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        firstLine.title = line ?? "（没认出文字，点这里补）"
+    }
+
+    // MARK: view
+
+    private func layout() {
+        guard let p = panel else { return }
+        stack.layoutSubtreeIfNeeded()
+        let h = stack.fittingSize.height
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main ?? NSScreen.screens[0]
+        let v = screen.visibleFrame
+        // Bottom-right corner (system notifications use the top-right); the bottom edge stays put when the card grows.
+        p.setFrame(NSRect(x: v.maxX - Self.width - 16, y: v.minY + 16, width: Self.width, height: h), display: true)
+    }
+
+    private func build() {
+        guard panel == nil else { return }
+        let p = CardPanel(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 96),
+                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.level = .floating
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
+        p.hidesOnDeactivate = false
+        p.isReleasedWhenClosed = false
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
+        let bg = NSVisualEffectView()
+        bg.material = .popover
+        bg.state = .active
+        bg.wantsLayer = true
+        bg.layer?.cornerRadius = 12
+        bg.layer?.masksToBounds = true
+
+        header = NSTextField(labelWithString: "")
+        header.font = .systemFont(ofSize: 11)
+        header.textColor = .secondaryLabelColor
+        let doneButton = NSButton(title: "收起", target: self, action: #selector(done))
+        doneButton.bezelStyle = .inline
+        doneButton.controlSize = .small
+        let top = NSStackView(views: [header, NSView(), doneButton])
+        top.orientation = .horizontal
+
+        firstLine = NSButton(title: "", target: self, action: #selector(editText))
+        firstLine.isBordered = false
+        firstLine.alignment = .left
+        firstLine.font = .systemFont(ofSize: 13, weight: .medium)
+        firstLine.lineBreakMode = .byTruncatingTail
+        firstLine.toolTip = "点一下改识别出的文字"
+        firstLine.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        editorScroll = NSTextView.scrollableTextView()
+        editor = (editorScroll.documentView as! NSTextView)
+        editor.font = .systemFont(ofSize: 12)
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.isAutomaticQuoteSubstitutionEnabled = false
+        editor.isAutomaticDashSubstitutionEnabled = false
+        editor.delegate = self
+        editorScroll.borderType = .lineBorder
+        editorScroll.heightAnchor.constraint(equalToConstant: 150).isActive = true
+
+        note = NSTextField(string: "")
+        note.placeholderString = "批注：按住右 Option 说，或直接打字；回车收起"
+        note.font = .systemFont(ofSize: 13)
+        note.delegate = self
+        note.cell?.wraps = true
+        note.cell?.isScrollable = false
+        note.usesSingleLineMode = false
+        note.maximumNumberOfLines = 6
+        note.preferredMaxLayoutWidth = Self.width - 24
+
+        stack = NSStackView(views: [top, firstLine, editorScroll, note])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        stack.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 12, right: 12)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        bg.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: bg.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: bg.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: bg.topAnchor),
+            stack.widthAnchor.constraint(equalToConstant: Self.width),
+        ])
+        for v in [top, firstLine!, editorScroll!, note!] as [NSView] {
+            v.widthAnchor.constraint(equalToConstant: Self.width - 24).isActive = true
+        }
+        p.contentView = bg
+        panel = p
+    }
+}

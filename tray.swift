@@ -1,0 +1,286 @@
+// The tray: one markdown file per batch of captures, with screenshots next to it.
+// Foundation only, so the menu-bar app, the MCP server and the tests share this file.
+//
+// On disk:  ~/TossOver/trays/<folder>/tray.md   the hand-off text (materials, then "## 我的要求")
+//                                    /N.png     screenshot of capture N
+//                                    /tray.json title, dates, sources (written by the app only)
+//                                    /fetched   present once an agent fetched the tray through MCP
+import Foundation
+
+struct Capture {
+    var n = 0
+    var app = ""
+    var windowTitle = ""
+    var url: String?
+    var jumpLink: String?
+    var filePath: String?
+    var shot = ""        // absolute path of the screenshot
+    var text = ""
+    var note = ""
+}
+
+struct TrayMeta: Codable {
+    var title = ""             // the "# " heading
+    var titleEdited = false    // Casey typed her own title: stop auto-naming
+    var baseTitle = ""         // first source's title, or "App HH:mm"
+    var created = Date()
+    var lastCapture = Date()
+    var count = 0
+    var sources: [String] = [] // distinct source keys (URL, file path, or app + window title)
+}
+
+struct TrayInfo {
+    var dir: URL
+    var meta: TrayMeta
+    var fetched: Bool
+    var file: URL { dir.appendingPathComponent(TrayStore.fileName) }
+    var screenshots: [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.filter { $0.hasSuffix(".png") }
+            .sorted { (Int($0.dropLast(4)) ?? 0) < (Int($1.dropLast(4)) ?? 0) }
+            .map { dir.appendingPathComponent($0).path }
+    }
+}
+
+enum TrayStore {
+    static let fileName = "tray.md"
+    static let askHeading = "## 我的要求"
+    static let idleLimit: TimeInterval = 30 * 60
+
+    /// TOSSOVER_ROOT overrides the folder (tests).
+    static var root: URL {
+        if let r = ProcessInfo.processInfo.environment["TOSSOVER_ROOT"], !r.isEmpty { return URL(fileURLWithPath: r) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("TossOver/trays")
+    }
+
+    // MARK: naming
+
+    static func day(_ d: Date) -> String { fmt("yyyy-MM-dd", d) }
+    static func fmt(_ pattern: String, _ d: Date) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = pattern
+        return f.string(from: d)
+    }
+
+    /// Window title without the browser's own name at the end ("… - Google Chrome").
+    static func cleanTitle(_ t: String) -> String {
+        let browsers = "Google Chrome|Microsoft Edge|Brave|Mozilla Firefox|Firefox|Safari|Arc|Chromium|Vivaldi"
+        let s = t.replacingOccurrences(of: "\\s+[-—–|]\\s+(?:\(browsers))(?:\\s[-—–]\\s.*)?$", with: "", options: .regularExpression)
+        return s.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// First source's title; without one, app name + time.
+    static func baseTitle(_ c: Capture, at d: Date) -> String {
+        let t = cleanTitle(c.windowTitle)
+        if !t.isEmpty { return t }
+        return "\(c.app.isEmpty ? "未知来源" : c.app) \(fmt("HH:mm", d))"
+    }
+
+    static func sourceKey(_ c: Capture) -> String {
+        if let u = c.url { return u.components(separatedBy: "#").first ?? u }
+        if let f = c.filePath { return f }
+        return c.app + "|" + cleanTitle(c.windowTitle)
+    }
+
+    /// "2026-12-07 · How to fix your entire life in 1 day 等 3 个来源"
+    static func autoTitle(_ m: TrayMeta) -> String {
+        var t = "\(day(m.created)) · \(m.baseTitle)"
+        if m.sources.count > 1 { t += " 等 \(m.sources.count) 个来源" }
+        return t
+    }
+
+    /// A title made safe as a folder name; " 2", " 3" … when the name is taken.
+    static func freeFolder(for title: String, keeping current: URL? = nil) -> URL {
+        var name = title.replacingOccurrences(of: "[/:\\\\\\n\\r\\t]", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        if name.count > 70 { name = String(name.prefix(70)).trimmingCharacters(in: .whitespaces) }
+        if name.isEmpty { name = fmt("yyyy-MM-dd HHmmss", Date()) }
+        var url = root.appendingPathComponent(name)
+        var i = 2
+        while url.path != current?.path && FileManager.default.fileExists(atPath: url.path) {
+            url = root.appendingPathComponent("\(name) \(i)"); i += 1
+        }
+        return url
+    }
+
+    // MARK: markdown
+
+    static func render(_ c: Capture) -> String {
+        var head = "## 材料 \(c.n) · \(c.app.isEmpty ? "未知来源" : c.app)"
+        if !c.windowTitle.isEmpty { head += " · \(c.windowTitle)" }
+        var lines = [head]
+        if let u = c.url { lines.append("来源：\(u)") }
+        if let j = c.jumpLink { lines.append("跳到原文：\(j)") }
+        if let f = c.filePath { lines.append("文件：\(f)") }
+        lines.append("截图：\(c.shot)")
+        lines.append("")
+        if c.text.isEmpty {
+            lines.append("> （没认出文字，请看截图）")
+        } else {
+            lines += c.text.components(separatedBy: "\n").map { $0.isEmpty ? ">" : "> " + $0 }
+        }
+        lines.append("")
+        lines.append("批注：" + c.note.trimmingCharacters(in: .whitespacesAndNewlines))
+        return lines.joined(separator: "\n")
+    }
+
+    static func emptyDoc(title: String) -> String { "# \(title)\n\n\(askHeading)\n" }
+
+    /// Replaces the first "# " line.
+    static func setHeading(_ text: String, _ title: String) -> String {
+        var lines = text.components(separatedBy: "\n")
+        if let i = lines.firstIndex(where: { $0.hasPrefix("# ") }) { lines[i] = "# \(title)" }
+        else { lines.insert(contentsOf: ["# \(title)", ""], at: 0) }
+        return lines.joined(separator: "\n")
+    }
+
+    /// New material goes above "## 我的要求".
+    static func insertBeforeAsk(_ text: String, _ block: String) -> String {
+        let s = text as NSString
+        let r = s.range(of: "\n" + askHeading)
+        let at = r.location == NSNotFound ? s.length : r.location
+        var before = s.substring(to: at)
+        while before.hasSuffix("\n") { before.removeLast() }
+        let after = s.substring(from: at)
+        return before + "\n\n" + block + "\n" + (after.isEmpty ? "" : after)
+    }
+
+    static func handoffLine(_ file: URL) -> String {
+        "请读这个材料盘，里面每段材料的截图路径也一并看一下：\(file.path)"
+    }
+
+    // MARK: disk
+
+    static func info(_ dir: URL) -> TrayInfo? {
+        let fm = FileManager.default
+        let file = dir.appendingPathComponent(fileName)
+        guard fm.fileExists(atPath: file.path) else { return nil }
+        var meta = TrayMeta()
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        if let d = try? Data(contentsOf: dir.appendingPathComponent("tray.json")), let m = try? dec.decode(TrayMeta.self, from: d) {
+            meta = m
+        } else {   // no tray.json: fall back to what the files say
+            let mod = (try? fm.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date ?? Date()
+            meta.title = dir.lastPathComponent; meta.created = mod; meta.lastCapture = mod
+        }
+        return TrayInfo(dir: dir, meta: meta, fetched: fm.fileExists(atPath: dir.appendingPathComponent("fetched").path))
+    }
+
+    /// All trays, the most recently used first.
+    static func list() -> [TrayInfo] {
+        let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        return dirs.compactMap(info).sorted { $0.meta.lastCapture > $1.meta.lastCapture }
+    }
+
+    /// By folder name, exact title, or a piece of either. nil or "" = the latest tray.
+    static func find(_ name: String?) -> TrayInfo? {
+        let all = list()
+        guard let q = name?.trimmingCharacters(in: .whitespaces), !q.isEmpty, q != "latest" else { return all.first }
+        return all.first { $0.dir.lastPathComponent == q || $0.meta.title == q }
+            ?? all.first { $0.dir.lastPathComponent.localizedCaseInsensitiveContains(q) || $0.meta.title.localizedCaseInsensitiveContains(q) }
+    }
+
+    static func markFetched(_ dir: URL, at d: Date = Date()) {
+        try? ISO8601DateFormatter().string(from: d).write(to: dir.appendingPathComponent("fetched"), atomically: true, encoding: .utf8)
+    }
+    static func clearFetched(_ dir: URL) {
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent("fetched"))
+    }
+}
+
+/// The tray the app is filling. `text` is the truth: the tray window edits it freely,
+/// and captures are spliced in as rendered blocks.
+final class Tray {
+    private(set) var dir: URL
+    private(set) var meta: TrayMeta
+    var text: String
+    private var rendered: [Int: String] = [:]   // block of capture n as last written, for later edits from the card
+    var file: URL { dir.appendingPathComponent(TrayStore.fileName) }
+    var isFetched: Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("fetched").path) }
+
+    /// A new tray, named after its first capture.
+    init(first c: Capture, now: Date = Date()) {
+        var m = TrayMeta()
+        m.created = now; m.lastCapture = now
+        m.baseTitle = TrayStore.baseTitle(c, at: now)
+        m.title = TrayStore.autoTitle(m)
+        meta = m
+        dir = TrayStore.freeFolder(for: m.title)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        text = TrayStore.emptyDoc(title: m.title)
+        save()
+    }
+
+    /// An existing tray from disk.
+    init?(opening info: TrayInfo) {
+        guard let t = try? String(contentsOf: info.file, encoding: .utf8) else { return nil }
+        dir = info.dir; meta = info.meta; text = t
+    }
+
+    /// A capture now must start a new tray: an agent fetched this one, or it sat for 30 minutes.
+    func isStale(now: Date = Date()) -> Bool {
+        isFetched || now.timeIntervalSince(meta.lastCapture) > TrayStore.idleLimit
+    }
+
+    /// Where the screenshot of the next capture goes.
+    var nextShot: URL { dir.appendingPathComponent("\(meta.count + 1).png") }
+
+    /// Adds a capture (its `n` and `shot` are filled in here) and returns it.
+    @discardableResult
+    func add(_ capture: Capture, now: Date = Date()) -> Capture {
+        var c = capture
+        c.shot = nextShot.path
+        meta.count += 1
+        c.n = meta.count
+        meta.lastCapture = now
+        let key = TrayStore.sourceKey(c)
+        if !meta.sources.contains(key) { meta.sources.append(key) }
+        if !meta.titleEdited { meta.title = TrayStore.autoTitle(meta) }
+        let block = TrayStore.render(c)
+        rendered[c.n] = block
+        text = TrayStore.setHeading(TrayStore.insertBeforeAsk(text, block), meta.title)
+        save()
+        return c
+    }
+
+    /// Rewrites a capture's block after its text or note changed in the card.
+    /// false when the block is no longer there as written (edited by hand in the tray window).
+    @discardableResult
+    func update(_ c: Capture) -> Bool {
+        guard let old = rendered[c.n], let r = text.range(of: old, options: .backwards) else { return false }
+        let block = TrayStore.render(c)
+        text.replaceSubrange(r, with: block)
+        rendered[c.n] = block
+        save()
+        return true
+    }
+
+    /// Casey's own title: heading and folder follow it. Empty = back to the automatic name.
+    func rename(_ newTitle: String) {
+        let t = newTitle.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        meta.titleEdited = !t.isEmpty
+        meta.title = t.isEmpty ? TrayStore.autoTitle(meta) : t
+        text = TrayStore.setHeading(text, meta.title)
+        let target = TrayStore.freeFolder(for: meta.title, keeping: dir)
+        if target.path != dir.path, (try? FileManager.default.moveItem(at: dir, to: target)) != nil {
+            // Screenshot paths inside the text follow the folder.
+            text = text.replacingOccurrences(of: dir.path + "/", with: target.path + "/")
+            for (n, b) in rendered { rendered[n] = b.replacingOccurrences(of: dir.path + "/", with: target.path + "/") }
+            dir = target
+        }
+        save()
+    }
+
+    /// Reopened from the menu: captures go here again.
+    func reopen(now: Date = Date()) {
+        TrayStore.clearFetched(dir)
+        meta.lastCapture = now
+        save()
+    }
+
+    func save() {
+        try? text.write(to: file, atomically: true, encoding: .utf8)
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let d = try? enc.encode(meta) { try? d.write(to: dir.appendingPathComponent("tray.json"), options: .atomic) }
+    }
+}

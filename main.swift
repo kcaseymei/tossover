@@ -1,5 +1,6 @@
 // TossOver: press ⌘⇧2, drag a box on screen, the text inside goes to the clipboard.
-// Press ⌘⇧1 to add the box to the basket instead: text, screenshot and where it came from.
+// Press ⌘⇧1 to add the box to the tray instead: text, screenshot and where it came from;
+// a small card confirms it and takes a typed or dictated note.
 // Menu-bar app. OCR runs locally with Apple's Vision framework (language detected automatically).
 import AppKit
 import Carbon.HIToolbox
@@ -11,7 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var hotKeyRef: EventHotKeyRef?
     var busy = false
     var basketHotKeyRef: EventHotKeyRef?
-    let basket = Basket()
+    var tray: Tray?
+    let card = CaptureCard()
+    let trayWindow = TrayWindow()
+    var appBeforeCapture: NSRunningApplication?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -20,8 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.imagePosition = .imageLeft
         let menu = NSMenu()
         menu.addItem(withTitle: "框选识别文字  ⌘⇧2", action: #selector(grab), keyEquivalent: "")
-        menu.addItem(withTitle: "框选加入收集篮  ⌘⇧1", action: #selector(grabToBasket), keyEquivalent: "")
-        menu.addItem(withTitle: "打开收集篮", action: #selector(openBasket), keyEquivalent: "")
+        menu.addItem(withTitle: "框选放进收集盘  ⌘⇧1", action: #selector(grabToBasket), keyEquivalent: "")
+        menu.addItem(withTitle: "打开收集盘", action: #selector(openBasket), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "允许读取本地文件路径…", action: #selector(askAccessibility), keyEquivalent: "")
         loginItem = menu.addItem(withTitle: "开机自动启动", action: #selector(toggleLogin), keyEquivalent: "")
@@ -30,11 +34,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) { item.target = self }
         statusItem.menu = menu
         registerHotKey()
+        card.onChange = { [weak self] in self?.trayWindow.reload() }
+        trayWindow.onCopyPath = { [weak self] in self?.copyPath() }
+        trayWindow.onCopyAll = { [weak self] in self?.copyAll() }
+        trayWindow.onNewTray = { [weak self] in self?.startNewTray() }
         // Start at login is on by default; the menu toggle stores the choice.
         // Re-registering on launch keeps it working after the app is renamed or moved.
+        // Development: TOSSOVER_DEMO=1 shows the card with a made-up capture (no screen access needed).
+        // A demo build must never become a login item.
+        let demo = ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] != nil
+        if demo && SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
         let wantsLogin = UserDefaults.standard.object(forKey: "wantsLogin") as? Bool ?? true
-        if wantsLogin && SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
+        if !demo && wantsLogin && SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
         refreshLoginItem()
+        if demo {
+            var s = CaptureSource()
+            s.app = "Google Chrome"; s.windowTitle = "How to fix your entire life in 1 day"
+            s.url = "https://example.com/life"
+            appBeforeCapture = NSWorkspace.shared.frontmostApplication
+            addToTray(text: "You are not where you want to be because you are not the person who would be there.\n第二段中文。",
+                      image: URL(fileURLWithPath: "/nonexistent.png"), source: s)
+        }
     }
 
     var loginItem: NSMenuItem!
@@ -71,17 +91,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             GetApplicationEventTarget(), 0, &basketHotKeyRef)
     }
 
-    @objc func openBasket() { basket.show() }
+    @objc func openBasket() { trayWindow.tray = tray; trayWindow.show() }
+
+    func copyPath() {
+        guard let tray else { return }
+        setClipboard(TrayStore.handoffLine(tray.file))
+        trayWindow.flash("已复制路径")
+    }
+
+    func copyAll() {
+        guard let tray else { return }
+        setClipboard(tray.text)
+        trayWindow.flash("已复制全文")
+    }
+
+    func setClipboard(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
+    }
+
+    /// The next capture starts a new tray; the old one stays on disk.
+    func startNewTray() {
+        tray = nil
+        trayWindow.tray = nil
+    }
 
     @objc func askAccessibility() {
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         if AXIsProcessTrustedWithOptions(opts) { flash("已允许") }
     }
 
-    /// Like grab(), but the capture goes into the basket with its screenshot and source.
+    /// Like grab(), but the capture goes into the tray with its screenshot and source.
     @objc func grabToBasket() {
         guard !busy else { return }
         busy = true
+        card.close(returnFocus: false)
+        if let front = NSWorkspace.shared.frontmostApplication, front != NSRunningApplication.current { appBeforeCapture = front }
         let path = NSTemporaryDirectory() + "tossover-\(UUID().uuidString).png"
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -95,10 +140,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                       let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
                 let text = Self.recognize(cg)
                 let source = SourceFinder.find(at: endPoint, text: text)
-                self.basket.add(text: text, image: URL(fileURLWithPath: path), source: source)
+                self.addToTray(text: text, image: URL(fileURLWithPath: path), source: source)
             }
         }
         try? task.run()
+    }
+
+    func addToTray(text: String, image: URL, source: CaptureSource) {
+        var c = Capture()
+        c.app = source.app; c.windowTitle = source.windowTitle
+        c.url = source.url; c.jumpLink = source.jumpLink; c.filePath = source.filePath
+        c.text = text
+        trayWindow.flush()
+        let t = tray ?? Tray(first: c)
+        tray = t
+        try? FileManager.default.moveItem(at: image, to: t.nextShot)
+        c = t.add(c)
+        trayWindow.tray = t
+        card.show(c, in: t, previousApp: appBeforeCapture)
     }
 
     @objc func grab() {
@@ -134,8 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func finish(_ text: String) {
         if text.isEmpty { flash("没认出文字"); NSSound.beep(); return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        setClipboard(text)
         flash("已复制 \(text.count) 字")
     }
 
