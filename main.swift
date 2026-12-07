@@ -274,14 +274,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         trayWindow.flush()
         // A new tray when asked for, when an agent fetched the current one, or after 30 minutes without a capture.
         let t: Tray
-        if let current = tray, !forceNewTray, !current.isStale() { t = current } else { t = Tray(first: c) }
+        let isNew: Bool
+        if let current = tray, !forceNewTray, !current.isStale() { t = current; isNew = false } else { t = Tray(first: c); isNew = true }
         forceNewTray = false
         tray = t
         try? FileManager.default.moveItem(at: image, to: t.nextShot)
         c = t.add(c)
         trayWindow.tray = t
         updateClipboard()
-        card.show(c, in: t, previousApp: appBeforeCapture)
+        card.show(c, in: t, isNewTray: isNew, previousApp: appBeforeCapture)
         return (t, c.n)
     }
 

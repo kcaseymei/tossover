@@ -55,13 +55,14 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     var isOpen: Bool { panel?.isVisible ?? false }
 
     /// previousApp: the app in front when the hotkey was pressed; it gets the keyboard back on close.
-    func show(_ c: Capture, in tray: Tray, previousApp: NSRunningApplication?) {
+    func show(_ c: Capture, in tray: Tray, isNewTray: Bool, previousApp: NSRunningApplication?) {
         close(returnFocus: false)
         build()
         self.n = c.n
         self.tray = tray
         if let p = previousApp, p.processIdentifier != ProcessInfo.processInfo.processIdentifier { self.previousApp = p }
-        header.stringValue = "已放进盘里 · 材料 \(c.n)"
+        // Says which tray it went into, and whether that tray was just started.
+        header.stringValue = (isNewTray ? "新开一盘 · 材料 1 · " : "材料 \(c.n) · 放进 ") + tray.meta.title
         editor.string = c.text
         setFirstLine()
         editorScroll.isHidden = true
@@ -201,6 +202,8 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         header = NSTextField(labelWithString: "")
         header.font = .systemFont(ofSize: 11)
         header.textColor = .secondaryLabelColor
+        header.lineBreakMode = .byTruncatingTail
+        header.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let doneButton = NSButton(title: "收起", target: self, action: #selector(done))
         doneButton.bezelStyle = .inline
         doneButton.controlSize = .small
