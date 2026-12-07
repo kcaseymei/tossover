@@ -75,6 +75,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             appBeforeCapture = NSWorkspace.shared.frontmostApplication
             addToTray(text: "You are not where you want to be because you are not the person who would be there.\n第二段中文。",
                       image: URL(fileURLWithPath: "/nonexistent.png"), source: s)
+            if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "paste" {   // ⌘V must reach the note field
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    self.setClipboard("口述的批注 pasted")
+                    print("paste handled:", self.card.pressCommand("v", keyCode: 9))
+                    self.card.close(returnFocus: false)
+                    exit(0)
+                }
+            }
         }
     }
 

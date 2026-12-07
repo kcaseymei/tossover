@@ -85,7 +85,7 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
 
     private func ensureWindow() {
         guard panel == nil else { return }
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
+        panel = EditKeysPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
                         styleMask: [.titled, .closable, .resizable, .utilityWindow],
                         backing: .buffered, defer: false)
         panel.hidesOnDeactivate = false

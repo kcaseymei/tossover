@@ -4,7 +4,27 @@
 // Left alone it closes after 3 seconds and the keyboard goes back to the app in front before.
 import AppKit
 
-final class CardPanel: NSPanel {
+/// A menu-bar app has no Edit menu, so ⌘V / ⌘C / ⌘X / ⌘A / ⌘Z would do nothing in its text fields.
+/// Handy pastes dictation with ⌘V, so the panels route these keys to the focused field themselves.
+class EditKeysPanel: NSPanel {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let action: Selector?
+        switch (mods, event.charactersIgnoringModifiers?.lowercased() ?? "") {
+        case (.command, "v"): action = #selector(NSText.paste(_:))
+        case (.command, "c"): action = #selector(NSText.copy(_:))
+        case (.command, "x"): action = #selector(NSText.cut(_:))
+        case (.command, "a"): action = #selector(NSText.selectAll(_:))
+        case (.command, "z"): action = Selector(("undo:"))
+        case ([.command, .shift], "z"): action = Selector(("redo:"))
+        default: action = nil
+        }
+        if let action, NSApp.sendAction(action, to: nil, from: self) { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+final class CardPanel: EditKeysPanel {
     override var canBecomeKey: Bool { true }
 }
 
@@ -58,6 +78,14 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     @objc func done() { close(returnFocus: true) }
+
+    /// Development: presses ⌘<key> on the card the way Handy's paste arrives.
+    func pressCommand(_ key: String, keyCode: UInt16) -> Bool {
+        guard let p = panel, let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: p.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
+                isARepeat: false, keyCode: keyCode) else { return false }
+        return p.performKeyEquivalent(with: e)
+    }
 
     func close(returnFocus: Bool) {
         guard let p = panel, p.isVisible else { return }
