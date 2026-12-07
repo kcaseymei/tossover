@@ -1,0 +1,126 @@
+// Turns raw OCR lines into tidy text: one paragraph per line, "- " bullets,
+// mid-sentence line breaks joined, stray icons and cut-off rows dropped.
+import Foundation
+import CoreGraphics
+
+struct OCRLine {
+    var text: String
+    var box: CGRect      // Vision normalized box, origin bottom-left
+    var confidence: Float
+}
+
+enum Formatter {
+    static let bulletRegex = try! NSRegularExpression(pattern: #"^\s*(?:[•·●○◦▪■▫◆◇►▸‣⁃。]|[-*+o](?=\s))\s*"#)
+    static let numberRegex = try! NSRegularExpression(pattern: #"^\s*(?:\d{1,2}|[一二三四五六七八九十]{1,2})[.、．)）]\s*"#)
+    static let sentenceEnd: Set<Character> = ["。", "！", "？", "!", "?", "：", ":", "”", "」", "』", "；", ";", "…"]
+
+    /// aspect = image width / height, so line heights can be compared with x positions.
+    static func format(_ raw: [OCRLine], aspect: CGFloat = 1) -> String {
+        let allHeights = raw.map { $0.box.height }.sorted()
+        let typical = allHeights.isEmpty ? 0 : allHeights[allHeights.count / 2]
+        // 1. Drop noise: very unsure lines, lone non-CJK characters (icons read as "G"),
+        //    and shaky lines cut off at the top/bottom edge of the selection.
+        let lines = raw.filter { l in
+            let t = l.text.trimmingCharacters(in: .whitespaces)
+            if t.isEmpty || l.confidence < 0.3 { return false }
+            if t.count == 1 && !isCJK(t.first!) { return false }
+            // A row sliced by the selection edge comes out short and garbled.
+            let atEdge = l.box.minY < 0.03 || l.box.maxY > 0.97
+            if atEdge && l.box.height < 0.75 * typical { return false }
+            return true
+        }
+        guard !lines.isEmpty else { return "" }
+
+        let heights = lines.map { $0.box.height }.sorted()
+        let h = heights[heights.count / 2]
+        let hx = h / max(aspect, 0.01)   // line height in x units
+        let maxRight = lines.map { $0.box.maxX }.max()!
+
+        var paras: [String] = []
+        for (i, line) in lines.enumerated() {
+            var text = cleanup(line.text)
+            let isBullet = match(bulletRegex, text)
+            let isNumbered = match(numberRegex, text)
+            if isBullet { text = "- " + replace(bulletRegex, in: text, with: "") }
+
+            var newPara = i == 0 || isBullet || isNumbered
+            if !newPara {
+                let prev = lines[i - 1]
+                let gap = prev.box.minY - line.box.maxY
+                let prevShort = prev.box.maxX < maxRight - 2.5 * hx   // previous line stopped early
+                let prevText = paras.last ?? ""
+                let prevEnded = prevText.last.map { sentenceEnd.contains($0) } ?? true
+                if gap > 0.9 * h || gap < -0.5 * h { newPara = true }   // blank line, or a new column
+                else if prevShort && prevEnded { newPara = true }
+                else if prevShort && prev.box.maxX < maxRight - 4 * hx { newPara = true }
+            }
+            if newPara { paras.append(text) } else { paras[paras.count - 1] = join(paras.last!, text) }
+        }
+        return paras.map(chinesePunctuation).joined(separator: "\n")
+    }
+
+    // In a mostly-Chinese paragraph, turn half-width punctuation into Chinese punctuation.
+    // Leaves URLs, numbers (1,000 / 3.14 / 12:30), and English-only paragraphs alone.
+    static func chinesePunctuation(_ p: String) -> String {
+        // Keep URLs and e-mail addresses untouched: swap them out, then back in.
+        var kept: [String] = []
+        var t = p
+        let urlRegex = try! NSRegularExpression(pattern: #"(?:https?://|www\.)[^\s\p{Han}，。]+|[\w.+-]+@[\w-]+\.[\w.]+"#)
+        for m in urlRegex.matches(in: p, range: NSRange(p.startIndex..., in: p)).reversed() {
+            let r = Range(m.range, in: t)!
+            kept.insert(String(t[r]), at: 0)
+            t.replaceSubrange(r, with: "\u{E000}\(kept.count - 1)\u{E001}")
+        }
+        // Placeholders were inserted back to front, so renumber in order.
+        kept.reverse()
+        // Only for mostly-Chinese text (URLs not counted).
+        let han = t.unicodeScalars.filter { (0x4E00...0x9FFF).contains($0.value) }.count
+        let latin = t.unicodeScalars.filter { CharacterSet.letters.contains($0) && $0.isASCII }.count
+        guard han >= 4, Double(han) >= 0.4 * Double(han + latin) else { return p }
+
+        let rules: [(String, String)] = [
+            (#"(?<!\d),|,(?!\d)"#, "，"),            // not 1,000
+            (#";"#, "；"),
+            (#"(?<!\d):|:(?!\d)"#, "："),            // not 12:30
+            (#"!"#, "！"),
+            (#"\?"#, "？"),
+            (#"\((?=[^()]*\p{Han})"#, "（"),         // brackets around Chinese text
+            (#"(?<=\p{Han}[^()]{0,40})\)"#, "）"),
+            (#"(?<=\p{Han})\.(?!\d)"#, "。"),         // full stop right after Chinese
+        ]
+        for (pattern, rep) in rules {
+            t = t.replacingOccurrences(of: pattern, with: rep, options: .regularExpression)
+        }
+        // Chinese punctuation never needs spaces around it.
+        t = t.replacingOccurrences(of: #" *([，。；：！？（）]) *"#, with: "$1", options: .regularExpression)
+        for (i, s) in kept.enumerated() { t = t.replacingOccurrences(of: "\u{E000}\(i)\u{E001}", with: s) }
+        return t
+    }
+
+    // Fixes OCR slips that show up often in Chinese text.
+    static func cleanup(_ s: String) -> String {
+        var t = s.trimmingCharacters(in: .whitespaces)
+        // "Al" read for "AI" (lower-case L): only when it stands alone.
+        t = t.replacingOccurrences(of: #"(?<![A-Za-z])Al(?![A-Za-z])"#, with: "AI", options: .regularExpression)
+        // Stray spaces between Chinese characters.
+        t = t.replacingOccurrences(of: #"(?<=\p{Han}) +(?=\p{Han})"#, with: "", options: .regularExpression)
+        return t
+    }
+
+    static func join(_ a: String, _ b: String) -> String {
+        guard let l = a.last, let f = b.first else { return a + b }
+        if l == "-" && f.isLetter && !isCJK(f) { return String(a.dropLast()) + b }   // hyphenated word
+        if (l.isLetter || l.isNumber || l == "," || l == "." ) && !isCJK(l) && !isCJK(f) { return a + " " + b }
+        return a + b
+    }
+
+    static func isCJK(_ c: Character) -> Bool {
+        c.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) || (0x3400...0x4DBF).contains($0.value) || (0x3000...0x303F).contains($0.value) || (0xFF00...0xFFEF).contains($0.value) }
+    }
+    static func match(_ r: NSRegularExpression, _ s: String) -> Bool {
+        r.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
+    }
+    static func replace(_ r: NSRegularExpression, in s: String, with w: String) -> String {
+        r.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: w)
+    }
+}

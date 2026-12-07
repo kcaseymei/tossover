@@ -1,0 +1,28 @@
+#!/bin/zsh
+# Build 茶虫.app into ~/Applications and (re)start it.
+# Bundle id stays local.casey.textgrab so macOS keeps the granted permissions.
+set -e
+cd "$(dirname "$0")"
+APP="$HOME/Applications/茶虫.app"
+mkdir -p "$APP/Contents/MacOS"
+swiftc -O main.swift format.swift source.swift basket.swift -o "$APP/Contents/MacOS/Chachong"
+cat > "$APP/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>local.casey.textgrab</string>
+  <key>CFBundleName</key><string>茶虫</string>
+  <key>CFBundleDisplayName</key><string>茶虫</string>
+  <key>CFBundleExecutable</key><string>Chachong</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>LSUIElement</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>读取浏览器当前标签页的网址，写进收集篮的来源。</string>
+</dict></plist>
+EOF
+codesign --force --sign "TextGrab Local Signing" "$APP"
+pkill -x TextGrab 2>/dev/null || true
+pkill -x Chachong 2>/dev/null || true
+rm -rf "$HOME/Applications/TextGrab.app"   # old name
+open "$APP"
+echo "茶虫 running: $APP"
