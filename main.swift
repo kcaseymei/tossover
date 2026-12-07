@@ -1,4 +1,4 @@
-// 茶虫 (Chachong): press ⌘⇧2, drag a box on screen, the text inside goes to the clipboard.
+// TossOver: press ⌘⇧2, drag a box on screen, the text inside goes to the clipboard.
 // Press ⌘⇧1 to add the box to the basket instead: text, screenshot and where it came from.
 // Menu-bar app. OCR runs locally with Apple's Vision framework (language detected automatically).
 import AppKit
@@ -15,7 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "茶"
+        statusItem.button?.image = NSImage(systemSymbolName: "paperplane", accessibilityDescription: "TossOver")
+        statusItem.button?.image?.isTemplate = true
+        statusItem.button?.imagePosition = .imageLeft
         let menu = NSMenu()
         menu.addItem(withTitle: "框选识别文字  ⌘⇧2", action: #selector(grab), keyEquivalent: "")
         menu.addItem(withTitle: "框选加入收集篮  ⌘⇧1", action: #selector(grabToBasket), keyEquivalent: "")
@@ -24,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "允许读取本地文件路径…", action: #selector(askAccessibility), keyEquivalent: "")
         loginItem = menu.addItem(withTitle: "开机自动启动", action: #selector(toggleLogin), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 茶虫", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "退出 TossOver", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) { item.target = self }
         statusItem.menu = menu
         registerHotKey()
@@ -80,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func grabToBasket() {
         guard !busy else { return }
         busy = true
-        let path = NSTemporaryDirectory() + "chachong-\(UUID().uuidString).png"
+        let path = NSTemporaryDirectory() + "tossover-\(UUID().uuidString).png"
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         task.arguments = ["-i", "-x", path]
@@ -102,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func grab() {
         guard !busy else { return }
         busy = true
-        let path = NSTemporaryDirectory() + "chachong-\(UUID().uuidString).png"
+        let path = NSTemporaryDirectory() + "tossover-\(UUID().uuidString).png"
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         task.arguments = ["-i", "-x", path]   // interactive box select, no sound
@@ -139,8 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Briefly show the result in the menu bar instead of needing notification permission.
     func flash(_ msg: String) {
-        statusItem.button?.title = "茶 " + msg
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.statusItem.button?.title = "茶" }
+        statusItem.button?.title = " " + msg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.statusItem.button?.title = "" }
     }
 }
 

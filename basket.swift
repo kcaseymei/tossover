@@ -4,7 +4,7 @@
 import AppKit
 
 final class Basket: NSObject, NSTextViewDelegate {
-    static let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Chachong/baskets")
+    static let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("TossOver/baskets")
     static let askHeading = "## 我的要求"
 
     var dir: URL?
@@ -131,8 +131,8 @@ final class Basket: NSObject, NSTextViewDelegate {
                         backing: .buffered, defer: false)
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.setFrameAutosaveName("ChachongBasket")
-        if !panel.setFrameUsingName("ChachongBasket") { panel.center() }
+        panel.setFrameAutosaveName("TossOverBasket")
+        if !panel.setFrameUsingName("TossOverBasket") { panel.center() }
 
         let scroll = NSTextView.scrollableTextView()
         textView = (scroll.documentView as! NSTextView)

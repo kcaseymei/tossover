@@ -51,7 +51,7 @@ enum SourceFinder {
     }
 
     /// Asks the browser for the URL of the tab whose title matches the captured window.
-    /// First use shows macOS's "茶虫 wants to control <browser>" prompt.
+    /// First use shows macOS's "TossOver wants to control <browser>" prompt.
     static func browserURL(app: String, windowTitle: String) -> String? {
         let t = windowTitle.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let script: String
