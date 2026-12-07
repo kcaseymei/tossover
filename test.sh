@@ -3,5 +3,5 @@
 set -e
 cd "$(dirname "$0")"
 OUT="$(mktemp -d)/tossover-tests"
-swiftc tests/main.swift tray.swift format.swift -o "$OUT"
+swiftc tests/main.swift tray.swift format.swift source.swift -o "$OUT"
 "$OUT"

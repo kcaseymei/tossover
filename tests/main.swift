@@ -109,5 +109,13 @@ check(listed == "1. First item ends here.\n2. Second item is long and wraps onto
 let plain = Formatter.format([L("第一段文字在这里结束。", 0.05, 1), L("第二段。", 0.05, 3, w: 0.3)], aspect: 2)
 check(plain == "第一段文字在这里结束。\n第二段。", "plain paragraphs unchanged")
 
+// Jump links use only stretches OCR and the page agree on
+let policy = "Picasso's policy\nUpload your policy and we'll read it for you\nRead it. Check every line below against your document before saving. AI can misread."
+check(SourceFinder.jumpLink("http://localhost:5183/", text: policy) == "http://localhost:5183/#:~:text=Upload%20your%20policy%20and,AI%20can%20misread", "jump link skips apostrophes and punctuation: \(SourceFinder.jumpLink("http://localhost:5183/", text: policy) ?? "nil")")
+let zh = "- 卡片出现慢：原来要等文字识别和查浏览器网址都做完才弹卡片。\n如果6秒还是不合适，告诉我想要几秒。"
+check(SourceFinder.jumpLink("https://a.b/c", text: zh)?.removingPercentEncoding == "https://a.b/c#:~:text=卡片出现慢,告诉我想要几秒", "chinese stretches: \(SourceFinder.jumpLink("https://a.b/c", text: zh)?.removingPercentEncoding ?? "nil")")
+check(SourceFinder.jumpLink("https://a.b/c#top", text: "Only three words here")?.hasSuffix("#top:~:text=Only%20three%20words%20here") == true, "short text: start only, existing # kept")
+check(SourceFinder.jumpLink("https://a.b/c", text: "it's") == nil, "nothing safe: no link")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -90,34 +90,68 @@ enum SourceFinder {
     }
 
     /// Builds url#:~:text=start,end so the browser scrolls to and highlights the passage.
+    /// The browser needs an exact match, and OCR text differs from the page in small ways
+    /// (' for ’, changed punctuation, spacing between Chinese and Latin). So start and end are
+    /// taken only from "safe" stretches: plain words or plain Chinese characters, nothing else.
     static func jumpLink(_ url: String, text: String) -> String? {
-        let firstPara = text.split(separator: "\n").first.map(String.init) ?? ""
-        let lastPara = text.split(separator: "\n").last.map(String.init) ?? ""
-        let start = clean(firstPara)
-        let end = clean(lastPara)
-        guard start.count >= 4 else { return nil }
-        func piece(_ s: String, prefix: Bool) -> String {
-            let isCJK = s.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
-            if isCJK { return String(prefix ? s.prefix(10) : s.suffix(10)) }
-            let words = s.split(separator: " ")
-            return (prefix ? words.prefix(5) : words.suffix(5)).joined(separator: " ")
-        }
-        var allowed = CharacterSet.urlQueryAllowed
-        allowed.remove(charactersIn: "-,&#=?")
+        let paras = text.components(separatedBy: "\n")
+        var start: String?, end: String?
+        for p in paras { if let s = safeStretches(p).first(where: isLongEnough) { start = head(s); break } }
+        for p in paras.reversed() { if let s = safeStretches(p).last(where: isLongEnough) { end = tail(s); break } }
+        guard let a = start else { return nil }
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "._~")
         func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s }
         let base = url.contains("#") ? url + ":~:text=" : url + "#:~:text="
-        let a = piece(start, prefix: true)
-        let b = piece(end, prefix: false)
-        if text.count <= 40 || a == b { return base + enc(clean(text.replacingOccurrences(of: "\n", with: " "))) }
+        // One short stretch: the start alone marks it.
+        guard let b = end, b != a, !a.hasSuffix(b), text.count > 40 else { return base + enc(a) }
         return base + enc(a) + "," + enc(b)
     }
 
-    /// Strips list markers and trailing punctuation that OCR or our formatter may have added.
-    static func clean(_ s: String) -> String {
-        var t = s.trimmingCharacters(in: .whitespaces)
-        if t.hasPrefix("- ") { t = String(t.dropFirst(2)) }
-        return t.trimmingCharacters(in: CharacterSet(charactersIn: "，。；：！？,.;:!?“”\"' "))
+    /// Stretches of a paragraph that OCR and the page surely agree on: runs of Chinese characters,
+    /// or runs of Latin words/numbers separated by single spaces. Words touching an apostrophe,
+    /// quote, hyphen or any other punctuation are left out.
+    static func safeStretches(_ para: String) -> [String] {
+        func isHan(_ c: Character) -> Bool { c.unicodeScalars.allSatisfy { (0x4E00...0x9FFF).contains($0.value) } }
+        func isWordChar(_ c: Character) -> Bool { c.isASCII && (c.isLetter || c.isNumber) }
+        var out: [String] = []
+        var han = ""
+        var words: [String] = []
+        func flush() {
+            if !han.isEmpty { out.append(han); han = "" }
+            if !words.isEmpty { out.append(words.joined(separator: " ")); words = [] }
+        }
+        // Split on spaces first, so a word with any odd character in it can be dropped whole.
+        for token in para.split(separator: " ", omittingEmptySubsequences: true) {
+            if token.allSatisfy(isWordChar) {
+                if !han.isEmpty { flush() }
+                words.append(String(token))
+                continue
+            }
+            // "misread." – the word is safe, but the stretch stops at the punctuation.
+            let bare = token.reversed().drop(while: { ".,;:!?)".contains($0) }).reversed()
+            if !bare.isEmpty && bare.allSatisfy(isWordChar) {
+                if !han.isEmpty { flush() }
+                words.append(String(bare))
+                flush()
+                continue
+            }
+            flush()
+            // Mixed or Chinese token: keep only its runs of Chinese characters.
+            for c in token {
+                if isHan(c) { han.append(c) } else if !han.isEmpty { out.append(han); han = "" }
+            }
+            if !han.isEmpty { out.append(han); han = "" }
+        }
+        flush()
+        return out
     }
+
+    static func isChinese(_ s: String) -> Bool { s.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } }
+    /// Long enough to be unlikely elsewhere on the page: 4 Chinese characters or 3 words.
+    static func isLongEnough(_ s: String) -> Bool { isChinese(s) ? s.count >= 4 : s.split(separator: " ").count >= 3 }
+    static func head(_ s: String) -> String { isChinese(s) ? String(s.prefix(10)) : s.split(separator: " ").prefix(5).joined(separator: " ") }
+    static func tail(_ s: String) -> String { isChinese(s) ? String(s.suffix(10)) : s.split(separator: " ").suffix(5).joined(separator: " ") }
 
     /// File path of the document shown in that window (Preview, Word, VS Code …).
     /// Needs Accessibility permission; returns nil quietly without it.
