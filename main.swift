@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "框选识别文字  ⌘⇧2", action: #selector(grab), keyEquivalent: "")
         menu.addItem(withTitle: "框选放进收集盘  ⌘⇧1", action: #selector(grabToBasket), keyEquivalent: "")
-        menu.addItem(withTitle: "框选放进新的一盘  ⌘⌥⇧1", action: #selector(grabToNewTray), keyEquivalent: "")
+        menu.addItem(withTitle: "框选放进新的一盘  ⌘⇧N", action: #selector(grabToNewTray), keyEquivalent: "")
         openItem = menu.addItem(withTitle: "打开收集盘", action: #selector(openBasket), keyEquivalent: "")
         previousItem = menu.addItem(withTitle: "上一盘", action: #selector(reopenPrevious), keyEquivalent: "")
         menu.addItem(.separator())
@@ -125,9 +125,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let id2 = EventHotKeyID(signature: OSType(0x54475242), id: 2)
         RegisterEventHotKey(UInt32(kVK_ANSI_1), UInt32(cmdKey | shiftKey), id2,
                             GetApplicationEventTarget(), 0, &basketHotKeyRef)
-        // ⌘⇧1 already uses Shift, so "start a new tray" is the same keys plus Option.
+        // ⌘⇧N (Casey's choice, 2026-12-07): capture into a new tray. While TossOver runs,
+        // other apps no longer get ⌘⇧N (new folder in Finder, incognito window in Chrome).
         let id3 = EventHotKeyID(signature: OSType(0x54475242), id: 3)
-        RegisterEventHotKey(UInt32(kVK_ANSI_1), UInt32(cmdKey | shiftKey | optionKey), id3,
+        RegisterEventHotKey(UInt32(kVK_ANSI_N), UInt32(cmdKey | shiftKey), id3,
                             GetApplicationEventTarget(), 0, &newTrayHotKeyRef)
     }
 
