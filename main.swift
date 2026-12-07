@@ -7,7 +7,7 @@ import Carbon.HIToolbox
 import ServiceManagement
 import Vision
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
     var hotKeyRef: EventHotKeyRef?
     var busy = false
@@ -16,6 +16,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let card = CaptureCard()
     let trayWindow = TrayWindow()
     var appBeforeCapture: NSRunningApplication?
+    var newTrayHotKeyRef: EventHotKeyRef?
+    var forceNewTray = false          // the next capture starts a new tray
+    var previousItem: NSMenuItem!
+    var fullTextItem: NSMenuItem!
+    /// What goes on the clipboard after each capture: false = one line pointing at the tray file, true = the whole text.
+    var clipboardFullText: Bool {
+        get { UserDefaults.standard.bool(forKey: "clipboardFullText") }
+        set { UserDefaults.standard.set(newValue, forKey: "clipboardFullText") }
+    }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -25,16 +34,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "框选识别文字  ⌘⇧2", action: #selector(grab), keyEquivalent: "")
         menu.addItem(withTitle: "框选放进收集盘  ⌘⇧1", action: #selector(grabToBasket), keyEquivalent: "")
+        menu.addItem(withTitle: "框选放进新的一盘  ⌘⌥⇧1", action: #selector(grabToNewTray), keyEquivalent: "")
         menu.addItem(withTitle: "打开收集盘", action: #selector(openBasket), keyEquivalent: "")
+        previousItem = menu.addItem(withTitle: "上一盘", action: #selector(reopenPrevious), keyEquivalent: "")
+        menu.addItem(.separator())
+        fullTextItem = menu.addItem(withTitle: "剪贴板放全文（不勾 = 放托盘文件路径）", action: #selector(toggleFullText), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "允许读取本地文件路径…", action: #selector(askAccessibility), keyEquivalent: "")
         loginItem = menu.addItem(withTitle: "开机自动启动", action: #selector(toggleLogin), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出 TossOver", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) { item.target = self }
+        menu.delegate = self
+        menu.autoenablesItems = false
         statusItem.menu = menu
         registerHotKey()
         card.onChange = { [weak self] in self?.trayWindow.reload() }
+        // The note is final when the card closes: refresh the hand-off text then. (Not on every
+        // keystroke: Handy pastes through the clipboard and puts the old content back afterwards.)
+        card.onClose = { [weak self] in self?.updateClipboard() }
+        trayWindow.onRenamed = { [weak self] in self?.updateClipboard() }
+        // Carry on with the latest tray after a restart; the 30-minute and fetched rules still apply.
+        tray = TrayStore.list().first.flatMap { Tray(opening: $0) }
         trayWindow.onCopyPath = { [weak self] in self?.copyPath() }
         trayWindow.onCopyAll = { [weak self] in self?.copyAll() }
         trayWindow.onNewTray = { [weak self] in self?.startNewTray() }
@@ -80,7 +101,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var hk = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
-            DispatchQueue.main.async { hk.id == 2 ? me.grabToBasket() : me.grab() }
+            DispatchQueue.main.async {
+                switch hk.id {
+                case 2: me.grabToBasket()
+                case 3: me.grabToNewTray()
+                default: me.grab()
+                }
+            }
             return noErr
         }, 1, &spec, selfPtr, nil)
         let id = EventHotKeyID(signature: OSType(0x54475242), id: 1) // "TGRB"
@@ -89,9 +116,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let id2 = EventHotKeyID(signature: OSType(0x54475242), id: 2)
         RegisterEventHotKey(UInt32(kVK_ANSI_1), UInt32(cmdKey | shiftKey), id2,
                             GetApplicationEventTarget(), 0, &basketHotKeyRef)
+        // ⌘⇧1 already uses Shift, so "start a new tray" is the same keys plus Option.
+        let id3 = EventHotKeyID(signature: OSType(0x54475242), id: 3)
+        RegisterEventHotKey(UInt32(kVK_ANSI_1), UInt32(cmdKey | shiftKey | optionKey), id3,
+                            GetApplicationEventTarget(), 0, &newTrayHotKeyRef)
     }
 
-    @objc func openBasket() { trayWindow.tray = tray; trayWindow.show() }
+    @objc func openBasket() { trayWindow.tray = forceNewTray ? nil : tray; trayWindow.show() }
 
     func copyPath() {
         guard let tray else { return }
@@ -112,9 +143,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The next capture starts a new tray; the old one stays on disk.
     func startNewTray() {
-        tray = nil
+        forceNewTray = true
         trayWindow.tray = nil
     }
+
+    /// Fills the clipboard with the hand-off text for the whole tray.
+    func updateClipboard() {
+        guard let tray else { return }
+        trayWindow.flush()
+        setClipboard(clipboardFullText ? tray.text : TrayStore.handoffLine(tray.file))
+    }
+
+    @objc func toggleFullText() {
+        clipboardFullText.toggle()
+        updateClipboard()
+    }
+
+    /// The tray used before the current one (the latest on disk when a new one is about to start).
+    var previousTray: TrayInfo? {
+        let current = forceNewTray ? nil : tray?.dir.lastPathComponent
+        return TrayStore.list().first { $0.dir.lastPathComponent != current }
+    }
+
+    /// "上一盘": go back to the previous tray; captures land there again.
+    @objc func reopenPrevious() {
+        trayWindow.flush()
+        guard let info = previousTray, let t = Tray(opening: info) else { return }
+        card.close(returnFocus: false)
+        t.reopen()
+        tray = t
+        forceNewTray = false
+        updateClipboard()
+        openBasket()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        fullTextItem.state = clipboardFullText ? .on : .off
+        if let p = previousTray {
+            var name = p.meta.title
+            if name.count > 36 { name = String(name.prefix(36)) + "…" }
+            previousItem.title = "上一盘：\(name)"
+            previousItem.isEnabled = true
+        } else {
+            previousItem.title = "上一盘"
+            previousItem.isEnabled = false
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        card.close(returnFocus: false)
+        trayWindow.flush()
+    }
+
+    @objc func grabToNewTray() { captureToTray(newTray: true) }
 
     @objc func askAccessibility() {
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
@@ -122,7 +203,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Like grab(), but the capture goes into the tray with its screenshot and source.
-    @objc func grabToBasket() {
+    @objc func grabToBasket() { captureToTray(newTray: false) }
+
+    func captureToTray(newTray: Bool) {
         guard !busy else { return }
         busy = true
         card.close(returnFocus: false)
@@ -140,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                       let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
                 let text = Self.recognize(cg)
                 let source = SourceFinder.find(at: endPoint, text: text)
+                if newTray { self.forceNewTray = true }   // only once the capture really happened
                 self.addToTray(text: text, image: URL(fileURLWithPath: path), source: source)
             }
         }
@@ -152,11 +236,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         c.url = source.url; c.jumpLink = source.jumpLink; c.filePath = source.filePath
         c.text = text
         trayWindow.flush()
-        let t = tray ?? Tray(first: c)
+        // A new tray when asked for, when an agent fetched the current one, or after 30 minutes without a capture.
+        let t: Tray
+        if let current = tray, !forceNewTray, !current.isStale() { t = current } else { t = Tray(first: c) }
+        forceNewTray = false
         tray = t
         try? FileManager.default.moveItem(at: image, to: t.nextShot)
         c = t.add(c)
         trayWindow.tray = t
+        updateClipboard()
         card.show(c, in: t, previousApp: appBeforeCapture)
     }
 
