@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var appBeforeCapture: NSRunningApplication?
     let shortcutsWindow = ShortcutsWindow()
     var forceNewTray = false          // the next capture starts a new tray
+    var clipboardHeld = false         // the user copied one capture's text from the card: leave it until the next capture
     var previousItem: NSMenuItem!
     var openItem: NSMenuItem!
     var fullTextItem: NSMenuItem!
@@ -51,6 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The note is final when the card closes: refresh the hand-off text then. (Not on every
         // keystroke: Handy pastes through the clipboard and puts the old content back afterwards.)
         card.onClose = { [weak self] in self?.updateClipboard() }
+        // "Copy just this text" on the card: keep that on the clipboard until the next capture.
+        card.onCopyText = { [weak self] text in self?.setClipboard(text); self?.clipboardHeld = true }
         trayWindow.onRenamed = { [weak self] in self?.updateClipboard() }
         // Carry on with the latest tray after a restart; the 30-minute and fetched rules still apply.
         tray = TrayStore.list().first.flatMap { Tray(opening: $0) }
@@ -74,6 +77,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             appBeforeCapture = NSWorkspace.shared.frontmostApplication
             addToTray(text: "You are not where you want to be because you are not the person who would be there.\n第二段中文。",
                       image: URL(fileURLWithPath: "/nonexistent.png"), source: s)
+            if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "copy" {   // the card's copy button holds the clipboard
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    self.card.copyText()
+                    self.card.close(returnFocus: false)
+                    print("clipboard after close:", NSPasteboard.general.string(forType: .string) ?? "nil")
+                    exit(0)
+                }
+            }
             if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "paste" {   // ⌘V must reach the note field
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     self.setClipboard("口述的批注 pasted")
@@ -246,7 +257,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Fills the clipboard with the hand-off text for the whole tray.
-    func updateClipboard() {
+    /// force: an explicit choice in the menu or tray window, which wins over a held clipboard.
+    func updateClipboard(force: Bool = false) {
+        if clipboardHeld && !force { return }
+        clipboardHeld = false
         guard let tray else { return }
         trayWindow.flush()
         setClipboard(clipboardFullText ? tray.text : TrayStore.handoffLine(tray.file))
@@ -254,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func toggleFullText() {
         clipboardFullText.toggle()
-        updateClipboard()
+        updateClipboard(force: true)
     }
 
     /// The tray used before the current one (the latest on disk when a new one is about to start).
@@ -271,7 +285,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         t.reopen()
         tray = t
         forceNewTray = false
-        updateClipboard()
+        updateClipboard(force: true)
         openBasket()
     }
 
@@ -370,7 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         try? FileManager.default.moveItem(at: image, to: t.nextShot)
         c = t.add(c)
         trayWindow.tray = t
-        updateClipboard()
+        updateClipboard(force: true)
         card.show(c, in: t, isNewTray: isNew, previousApp: appBeforeCapture)
         return (t, c.n)
     }

@@ -2,19 +2,26 @@
 
 # TossOver
 
-**Box anything on your screen and toss it over to your AI agent — text, screenshot, source link and your note, in one paste.**
+**Box anything on your screen. Copy its text, or toss it over to your AI agent with a screenshot, the source link and your note, in one paste.**
 
 TossOver is a small macOS menu-bar app for people who read articles, PDFs and apps and then hand material to Claude Code, Codex or a web chat. Instead of *screenshot → paste → explain where it came from*, you box the passage, optionally say or type a note, and paste one line.
 
 [中文说明](README.zh-CN.md)
 
+## Two ways to use it
+
+| Shortcut | What happens | Use it when |
+|---|---|---|
+| **⌘⇧2 — copy the text** | Box an area; its text is on the clipboard, ready to paste anywhere. No tray, no card. | You just want the words. |
+| **⌘⇧1 — note for your agent** | Box an area → add a note on the card → it joins a tray with the screenshot and source → paste one line to your agent. The card also has **Copy just this text**. | You are collecting material for Claude Code, Codex or a chat. |
+
 ## What it does
 
+- **⌘⇧2 — just the text.** Box an area and its text goes straight to the clipboard, with wrapped lines joined and lists kept.
 - **⌘⇧1 — add to the tray.** Box an area. TossOver reads the text on your Mac (Apple Vision, many languages), saves the screenshot and records where it came from: app, window title, browser URL, a link that jumps back to the passage, or the local file path.
-- **A card for your note.** A small card appears bottom-right with the first recognized line. Its note field already has the keyboard, so you can type or use any dictation tool (macOS Dictation, [Handy](https://github.com/cjpais/Handy), …). Leave it alone and it closes after 6 seconds; the keyboard goes back to the app you were reading.
+- **A card for your note.** A small card appears bottom-right with the first recognized line. Its note field already has the keyboard, so you can type or use any dictation tool (macOS Dictation, [Handy](https://github.com/cjpais/Handy), …). Leave it alone and it closes after 6 seconds; the keyboard goes back to the app you were reading. **Copy just this text** on the card puts this capture's text on the clipboard instead of the hand-off line; the capture stays in the tray.
 - **The clipboard is ready.** After every capture the clipboard holds one line that asks the agent to read the tray file — or the full text, if you switch that on in the menu.
 - **One tray, started for you.** Captures collect in the current tray. A new tray starts when an agent fetched the current one, after 30 minutes without a capture, or when you press **⌘⇧N**. Trays are named after the first source and are never deleted automatically.
-- **⌘⇧2 — just the text.** Box an area and its text goes straight to the clipboard, with wrapped lines joined and lists kept.
 - **MCP server.** Agents can fetch the latest tray themselves, so you do not even paste.
 
 A tray is a plain markdown file:
@@ -40,7 +47,7 @@ Requires macOS 13 or later, on an Apple silicon or Intel Mac.
 
 **Download**
 
-1. Download `TossOver-0.3.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
+1. Download `TossOver-0.3.1.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
 2. Move `TossOver.app` into your Applications folder and open it.
 3. macOS blocks it the first time, because the app is not notarized by Apple. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (On macOS 14 and earlier you can also right-click the app and choose Open.)
 4. TossOver explains the Screen Recording permission. Turn it on, then start TossOver again. Look for the paper-plane icon in the menu bar.

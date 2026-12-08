@@ -36,6 +36,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     var onChange: (() -> Void)?   // the tray text changed
     var onClose: (() -> Void)?
+    var onCopyText: ((String) -> Void)?   // "Copy just this text": the text of this capture only
 
     private var panel: CardPanel?
     private var tray: Tray?
@@ -47,6 +48,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     private var header: NSTextField!
     private var firstLine: NSButton!
+    private var copyButton: NSButton!
     private var editorScroll: NSScrollView!
     private var editor: NSTextView!
     private var note: NSTextField!
@@ -68,6 +70,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         editorScroll.isHidden = true
         note.stringValue = ""
         pinned = false
+        copyButton.title = Self.copyTitle
         layout()
         // The panel takes the keyboard without making TossOver the active app, so the app
         // being read stays in front; activate() is the fallback when macOS refuses that.
@@ -80,6 +83,24 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     @objc func done() { close(returnFocus: true) }
+
+    static var copyTitle: String { L("只复制这段文字", "Copy just this text") }
+
+    /// Puts this capture's text (with any edits) on the clipboard. The capture stays in the tray.
+    @objc func copyText() {
+        commit()
+        guard let text = tray?.capture(n)?.text, text != Self.pendingText else {
+            flashCopy(L("还在识别…", "Still recognizing…")); return
+        }
+        onCopyText?(text)
+        flashCopy(L("已复制 ✓", "Copied ✓"))
+        deadline = max(deadline, Date().addingTimeInterval(2))
+    }
+
+    private func flashCopy(_ title: String) {
+        copyButton.title = title
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.copyButton?.title = Self.copyTitle }
+    }
 
     /// After a language change: build the card again next time.
     func reset() { close(returnFocus: false); panel = nil }
@@ -210,7 +231,12 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         let doneButton = NSButton(title: L("收起", "Done"), target: self, action: #selector(done))
         doneButton.bezelStyle = .inline
         doneButton.controlSize = .small
-        let top = NSStackView(views: [header, NSView(), doneButton])
+        copyButton = NSButton(title: Self.copyTitle, target: self, action: #selector(copyText))
+        copyButton.bezelStyle = .inline
+        copyButton.controlSize = .small
+        copyButton.toolTip = L("把这一段的文字放进剪贴板，可以粘贴到任何地方；材料仍留在盘里",
+                               "Put this capture's text on the clipboard to paste anywhere; it stays in the tray")
+        let top = NSStackView(views: [header, NSView(), copyButton, doneButton])
         top.orientation = .horizontal
 
         firstLine = NSButton(title: "", target: self, action: #selector(editText))

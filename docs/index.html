@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TossOver — box it, toss it to your AI agent</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<meta name="description" content="A macOS menu-bar app: box anything on screen and hand its text, screenshot, source link and your note to an AI agent in one paste.">
+<meta name="description" content="A macOS menu-bar app: box anything on screen and copy its text, or hand its text, screenshot, source link and your note to an AI agent in one paste.">
 <style>
 :root {
   --bg: #faf8f4; --panel: #ffffff; --ink: #1d1b18; --muted: #6b665e; --line: #e4dfd6;
@@ -28,6 +28,20 @@ header.top { display: flex; align-items: center; justify-content: space-between;
 .top nav { display: flex; gap: 8px; align-items: center; }
 .ghost { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px; cursor: pointer; text-decoration: none; }
 .ghost:hover { color: var(--ink); border-color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0 30px; }
+.way { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; text-align: left; }
+.way .keys2 { display: flex; gap: 4px; margin-bottom: 10px; }
+.way h3 { margin: 0 0 4px; font-size: 19px; }
+.way p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
+.way .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+.way .flow span { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 2px 9px; }
+.way .flow i { font-style: normal; color: var(--accent); }
+.way kbd, .demo-label kbd { font: 600 13px "SF Mono", ui-monospace, monospace; background: var(--soft); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; }
+.demo-label { text-align: center; color: var(--muted); font-size: 14px; margin: 0 0 10px; }
 
 .hero { padding: 44px 0 26px; text-align: center; }
 h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 18px; font-weight: 750; }
@@ -156,7 +170,7 @@ td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--lin
 th { color: var(--muted); font-weight: 600; font-size: 13px; }
 footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align: center; }
 [data-lang="zh"] .en, [data-lang="en"] .zh { display: none !important; }
-@media (max-width: 760px) { .grid, .two, .steps { grid-template-columns: 1fr; } .hero { padding-top: 24px; } }
+@media (max-width: 760px) { .grid, .two, .steps, .ways { grid-template-columns: 1fr; } .hero { padding-top: 24px; } }
 @media (prefers-reduced-motion: reduce) { .wave i, .caret { animation: none; } }
 </style>
 </head>
@@ -168,19 +182,19 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       TossOver
     </div>
     <nav>
-      <button class="ghost" id="lang" type="button">中文</button>
+      <div class="seg" id="lang" role="group" aria-label="Language / 语言"><button type="button" data-l="en">EN</button><button type="button" data-l="zh">中文</button></div>
       <a class="ghost" href="https://github.com/kcaseymei/tossover">GitHub</a>
     </nav>
   </header>
 
   <div class="hero">
-    <h1><span class="en">Box it. <em>Toss it over</em><br>to your AI agent.</span><span class="zh">框一下，<em>丢给</em><br>你的 AI agent。</span></h1>
+    <h1><span class="en">Box it. <em>Take the text</em>,<br>or toss it to your agent.</span><span class="zh">框一下，<em>拿走文字</em>，<br>或丢给你的 AI agent。</span></h1>
     <p class="lede">
-      <span class="en">A macOS menu-bar app. Box anything on your screen and hand over its text, a screenshot, the source link and your note — in one paste.</span>
-      <span class="zh">一个 macOS 菜单栏小工具。框选屏幕上的任何内容，文字、截图、来源链接和你的批注，一次粘贴全部交出去。</span>
+      <span class="en">A macOS menu-bar app with two shortcuts. Box anything on your screen: copy its text, or hand the text, a screenshot, the source link and your note to an AI agent in one paste.</span>
+      <span class="zh">一个 macOS 菜单栏小工具，两个快捷键。框选屏幕上的任何内容：只拿走文字，或者把文字、截图、来源链接和你的批注一次交给 AI agent。</span>
     </p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/kcaseymei/tossover/releases/download/v0.3/TossOver-0.3.zip"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span><small>v0.3 · 0.5 MB · macOS 13+</small></a>
+      <a class="btn primary" href="https://github.com/kcaseymei/tossover/releases/download/v0.3.1/TossOver-0.3.1.zip"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span><small>v0.3.1 · 0.5 MB · macOS 13+</small></a>
       <a class="btn second" href="https://github.com/kcaseymei/tossover"><span class="en">View source</span><span class="zh">查看源码</span></a>
     </div>
     <div class="fine"><span class="en">Free and open source · everything stays on your Mac</span><span class="zh">免费开源 · 内容只留在你的 Mac 上</span></div>
@@ -190,6 +204,22 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     </div>
   </div>
 
+  <div class="ways">
+    <div class="way">
+      <div class="keys2"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>2</kbd></div>
+      <h3><span class="en">Copy the text</span><span class="zh">只复制文字</span></h3>
+      <p><span class="en">Box an area and its text is on the clipboard, ready to paste anywhere. No tray, no card.</span><span class="zh">框一块区域，文字就进了剪贴板，粘贴到哪里都行。不进收集盘，也不弹卡片。</span></p>
+      <div class="flow"><span><span class="en">Box</span><span class="zh">框选</span></span><i>→</i><span><span class="en">Text on the clipboard</span><span class="zh">文字进剪贴板</span></span><i>→</i><span>⌘V</span></div>
+    </div>
+    <div class="way">
+      <div class="keys2"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>1</kbd></div>
+      <h3><span class="en">Note for your agent</span><span class="zh">带批注交给 agent</span></h3>
+      <p><span class="en">Box an area, add a note, and it joins a tray with the screenshot and source. Paste one line to your agent. The card can also copy just the text.</span><span class="zh">框一块区域，加一句批注，它和截图、来源一起放进收集盘。给 agent 粘贴一行就行。卡片上也能只复制这段文字。</span></p>
+      <div class="flow"><span><span class="en">Box</span><span class="zh">框选</span></span><i>→</i><span><span class="en">Note</span><span class="zh">批注</span></span><i>→</i><span><span class="en">Tray</span><span class="zh">收集盘</span></span><i>→</i><span>Agent</span></div>
+    </div>
+  </div>
+
+  <p class="demo-label"><span class="en">Here is <kbd>⌘⇧1</kbd> in action:</span><span class="zh">下面演示 <kbd>⌘⇧1</kbd> 的流程：</span></p>
   <div class="demo" aria-label="Animated demo">
     <div class="screen" id="screen">
       <div class="menubar"><span>12:30</span>
@@ -320,13 +350,13 @@ Note: use this as the opening quote
     <p class="sub"><span class="en">macOS 13 or later, Apple silicon or Intel.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。</span></p>
     <div class="two">
       <ol class="install en">
-        <li><a href="https://github.com/kcaseymei/tossover/releases/download/v0.3/TossOver-0.3.zip">Download the zip</a>, unzip, move TossOver into Applications and open it.</li>
+        <li><a href="https://github.com/kcaseymei/tossover/releases/download/v0.3.1/TossOver-0.3.1.zip">Download the zip</a>, unzip, move TossOver into Applications and open it.</li>
         <li>macOS blocks the first launch because the app is not notarized. Go to System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</li>
         <li>Allow Screen Recording when TossOver asks, then start it again.</li>
         <li>Press ⌘⇧1 and box something.</li>
       </ol>
       <ol class="install zh">
-        <li><a href="https://github.com/kcaseymei/tossover/releases/download/v0.3/TossOver-0.3.zip">下载 zip</a>，解压，把 TossOver 拖进“应用程序”并打开。</li>
+        <li><a href="https://github.com/kcaseymei/tossover/releases/download/v0.3.1/TossOver-0.3.1.zip">下载 zip</a>，解压，把 TossOver 拖进“应用程序”并打开。</li>
         <li>第一次会被 macOS 拦住，因为应用没有经过苹果公证。到“系统设置 → 隐私与安全性”点<b>仍要打开</b>。</li>
         <li>按提示允许屏幕录制，然后重新启动 TossOver。</li>
         <li>按 ⌘⇧1，框一段内容试试。</li>
@@ -427,11 +457,11 @@ Note: use this as the opening quote
   }
   function setLang(l) {
     lang = l; body.dataset.lang = l; document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-    $('lang').textContent = T[l].btn;
+    document.querySelectorAll('#lang button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.l === l ? 'true' : 'false'); });
     try { localStorage.setItem('lang', l); } catch (e) {}
     play();
   }
-  $('lang').addEventListener('click', function () { setLang(lang === 'zh' ? 'en' : 'zh'); });
+  document.querySelectorAll('#lang button').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.l !== lang) setLang(b.dataset.l); }); });
   setLang(lang);
 })();
 </script>
