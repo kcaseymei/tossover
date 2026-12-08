@@ -361,6 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func captureToTray(newTray: Bool) {
         guard !busy else { return }
         busy = true
+        dot.takeOff()
         card.close(returnFocus: false)
         if let front = NSWorkspace.shared.frontmostApplication, front != NSRunningApplication.current { appBeforeCapture = front }
         let path = NSTemporaryDirectory() + "tossover-\(UUID().uuidString).png"
@@ -379,7 +380,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let m = self.dragMonitor { NSEvent.removeMonitor(m); self.dragMonitor = nil }
                 let endPoint = NSEvent.mouseLocation   // where the drag ended
                 guard let image = NSImage(contentsOfFile: path),
-                      let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
+                      let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { self.dot.land(received: false); return } // cancelled
+                self.dot.land(received: true)
                 self.lastBox = Self.boxedArea(start: self.dragStart, end: endPoint, pixels: NSSize(width: cg.width, height: cg.height))
                 if newTray { self.forceNewTray = true }   // only once the capture really happened
                 // The card comes up at once with what is known already (app and window title);
@@ -406,7 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         }
-        try? task.run()
+        do { try task.run() } catch { busy = false; dot.land(received: false) }
     }
 
     @discardableResult
@@ -446,18 +448,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func grab() {
         guard !busy else { return }
         busy = true
+        dot.takeOff()
         let path = NSTemporaryDirectory() + "tossover-\(UUID().uuidString).png"
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         task.arguments = ["-i", "-x", path]   // interactive box select, no sound
         task.terminationHandler = { [weak self] _ in
             defer { try? FileManager.default.removeItem(atPath: path); DispatchQueue.main.async { self?.busy = false } }
-            guard let image = NSImage(contentsOfFile: path),
-                  let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
+            let image = NSImage(contentsOfFile: path)
+            DispatchQueue.main.async { self?.dot.land(received: image != nil) }
+            guard let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
             let text = Self.recognize(cg).text
             DispatchQueue.main.async { self?.finish(text) }
         }
-        try? task.run()
+        do { try task.run() } catch { busy = false; dot.land(received: false) }
     }
 
     static func recognize(_ image: CGImage) -> (text: String, stats: OCRStats) {
