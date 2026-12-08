@@ -167,7 +167,11 @@ final class FloatingDot: NSObject {
         let frame = view.window?.frame ?? .zero
         let screen = view.window?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
         let x = frame.midX > screen.midX ? -menu.size.width - 6 : view.bounds.width + 6
-        menu.popUp(positioning: nil, at: NSPoint(x: x, y: view.bounds.height), in: view)
+        // The point is the menu's top-left. Hanging down from the dot's top, a dot near the bottom of
+        // the screen would cut the menu off (it turns the last items into a scroll arrow): lift it so it fits.
+        let lowest = screen.minY + menu.size.height + 4 - frame.minY   // top that keeps the bottom on screen
+        let y = max(view.bounds.height, lowest)
+        menu.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: view)
     }
 
     // Run after the menu has closed, so screencapture starts with the screen clear.
