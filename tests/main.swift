@@ -231,6 +231,22 @@ check(CaptureCard.place(size: sz, near: NSRect(x: 0, y: 30, width: 1440, height:
 check(CaptureCard.place(size: sz, near: NSRect(x: 1300, y: 400, width: 100, height: 100), screens: scr).maxX == 1432, "pulled in from the right edge")
 check(CaptureCard.place(size: sz, near: NSRect(x: 1500, y: 500, width: 300, height: 200), screens: scr) == NSRect(x: 1500, y: 372, width: 380, height: 120), "second display: stays on the display of the box")
 
+// Same source after a hand-off
+var sa = Capture(); sa.app = "Google Chrome"; sa.windowTitle = "Essay - Google Chrome"
+var sb = Capture(); sb.app = "Google Chrome"; sb.windowTitle = "Other page - Google Chrome"
+let sameTray = Tray(first: sa, now: t0); sameTray.add(sa, now: t0); sameTray.add(sa, now: t0)
+TrayStore.markHandedOff(sameTray.dir)
+check(sameTray.isStale(now: t0.addingTimeInterval(60)), "handed off: stale for a different source")
+check(sameTray.continues(with: sa, now: t0.addingTimeInterval(60)), "same page after hand-off: carry on")
+check(!sameTray.continues(with: sb, now: t0.addingTimeInterval(60)), "other page after hand-off: new tray")
+check(!sameTray.continues(with: sa, now: t0.addingTimeInterval(31 * 60)), "same page but 31 min later: new tray")
+sameTray.reopenAfterSend(); sameTray.add(sa, now: t0.addingTimeInterval(60))
+check(sameTray.meta.sentCount == 2 && sameTray.meta.count == 3 && !sameTray.isStale(now: t0.addingTimeInterval(70)), "carried on: items 1–2 count as sent")
+let hl = TrayStore.handoffLine(sameTray.file, sent: 2, count: 3)
+check(hl.contains("第 1–2 段之前已经交过") && hl.contains("第 3 段起"), "hand-off line names the new items")
+check(TrayStore.handoffLine(sameTray.file, sent: 0, count: 3) == TrayStore.handoffLine(sameTray.file), "nothing sent: plain hand-off line")
+check(TrayStore.sentNote(sent: 3, count: 3) == nil, "nothing new yet: no note")
+
 // Old-tray cleanup
 var cx = Capture(); cx.app = "Cleanup"; cx.windowTitle = "Cleanup test"
 let old = Tray(first: cx, now: t0); old.add(cx, now: t0)          // will be 40 days old

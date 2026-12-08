@@ -14,7 +14,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "get_tray",
-        "description": "Get one TossOver tray: its markdown (quoted source text, source app/URL/file, the user's notes on the 批注： / Note: lines, and the user's request under the last heading, ## 我的要求 / ## My request) plus the absolute paths of the screenshots. Read the screenshot files when the text alone is not enough; captures marked '⚠ 这段以截图为准' / '⚠ Read the screenshot for this one' (charts, formulas, diagrams, hard-to-read text) are listed at the top, and for those the screenshot is the source, not the text. Without a name it returns the latest tray. By default the tray is marked as fetched, so the user's next capture starts a new tray.",
+        "description": "Get one TossOver tray: its markdown (quoted source text, source app/URL/file, the user's notes on the 批注： / Note: lines, and the user's request under the last heading, ## 我的要求 / ## My request) plus the absolute paths of the screenshots. Read the screenshot files when the text alone is not enough; captures marked '⚠ 这段以截图为准' / '⚠ Read the screenshot for this one' (charts, formulas, diagrams, hard-to-read text) are listed at the top, and for those the screenshot is the source, not the text. Without a name it returns the latest tray. By default the tray is marked as fetched, so the user's next capture starts a new tray (unless it comes from the same page or file; then the tray goes on, and get_tray says which items are new).",
         "inputSchema": [
             "type": "object",
             "properties": [
@@ -73,12 +73,15 @@ func call(_ name: String, _ args: [String: Any]) -> (String, Bool) {
         let shots = t.screenshots
         var out = "Tray: \(t.meta.title)\nFile: \(t.file.path)\n"
         out += shots.isEmpty ? "Screenshots: none\n" : "Screenshots (read these files to see the originals):\n" + shots.map { "- " + $0 }.joined(separator: "\n") + "\n"
+        if let sent = t.meta.sentCount, sent > 0, t.meta.count > sent {
+            out += "Items 1–\(sent) were handed off before: treat them as context. Items \(sent + 1)–\(t.meta.count) are new.\n"
+        }
         let pictures = TrayStore.imageFirstCaptures(text)
         if !pictures.isEmpty {
             out += "Read the screenshot instead of trusting the text for these captures (charts, formulas, diagrams or text that was hard to read):\n"
                 + pictures.map { "- capture \($0.n): \($0.shot)" }.joined(separator: "\n") + "\n"
         }
-        out += mark ? "Marked as fetched: the user's next capture starts a new tray.\n" : "Not marked as fetched (peek only).\n"
+        out += mark ? "Marked as fetched: the user's next capture starts a new tray, unless it comes from the same page or file (then it is added here, after the items you have now).\n" : "Not marked as fetched (peek only).\n"
         return (out + "\n---\n\n" + text, false)
     case "search_trays":
         let q = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,7 +100,7 @@ func call(_ name: String, _ args: [String: Any]) -> (String, Bool) {
     case "mark_tray_fetched":
         guard let t = TrayStore.find(wanted) else { return missing() }
         TrayStore.markFetched(t.dir)
-        return ("Marked as fetched: \(t.meta.title). The user's next capture starts a new tray. Nothing was deleted.", false)
+        return ("Marked as fetched: \(t.meta.title). The user's next capture starts a new tray, unless it comes from the same page or file. Nothing was deleted.", false)
     default:
         return ("Unknown tool: \(name)", true)
     }
@@ -124,7 +127,7 @@ while let line = readLine(strippingNewline: true) {
         reply([
             "protocolVersion": params["protocolVersion"] as? String ?? "2024-11-05",
             "capabilities": ["tools": [String: Any]()],
-            "serverInfo": ["name": "tossover", "version": "0.6.0"],
+            "serverInfo": ["name": "tossover", "version": "0.6.1"],
         ])
     case "ping":
         reply([:])

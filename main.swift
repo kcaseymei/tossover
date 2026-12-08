@@ -299,7 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func copyPath() {
         guard let tray else { return }
-        setClipboard(TrayStore.handoffLine(tray.file))
+        setClipboard(TrayStore.handoffLine(tray.file, sent: tray.meta.sentCount ?? 0, count: tray.meta.count))
         markHandedOff()
         trayWindow.flash(L("已复制路径", "path copied"))
     }
@@ -329,7 +329,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clipboardHeld = false
         guard let tray else { return }
         trayWindow.flush()
-        setClipboard(clipboardFullText ? tray.text : TrayStore.handoffLine(tray.file))
+        let sent = tray.meta.sentCount ?? 0, count = tray.meta.count
+        if clipboardFullText {
+            setClipboard(TrayStore.sentNote(sent: sent, count: count).map { $0 + "\n\n" + tray.text } ?? tray.text)
+        } else {
+            setClipboard(TrayStore.handoffLine(tray.file, sent: sent, count: count))
+        }
     }
 
     @objc func toggleFullText() {
@@ -460,7 +465,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // A new tray when asked for, when an agent fetched the current one, or after 30 minutes without a capture.
         let t: Tray
         let isNew: Bool
-        if let current = tray, !forceNewTray, !current.isStale() { t = current; isNew = false } else { t = Tray(first: c); isNew = true }
+        // Still reading the same page or file after a hand-off: carry on in that tray (the earlier items count as sent).
+        if let current = tray, !forceNewTray, !current.isStale() { t = current; isNew = false }
+        else if let current = tray, !forceNewTray, current.continues(with: c) { current.reopenAfterSend(); t = current; isNew = false }
+        else { t = Tray(first: c); isNew = true }
         forceNewTray = false
         tray = t
         try? FileManager.default.moveItem(at: image, to: t.nextShot)

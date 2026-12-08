@@ -41,6 +41,8 @@ struct TrayMeta: Codable {
     var lastCapture = Date()
     var count = 0
     var sources: [String] = [] // distinct source keys (URL, file path, or app + window title)
+    var lastSource: String?    // source key of the latest capture
+    var sentCount: Int?        // items 1…sentCount were handed off before; later ones are new
 }
 
 struct TrayInfo {
@@ -178,8 +180,18 @@ enum TrayStore {
         return before + "\n\n" + block + "\n" + (after.isEmpty ? "" : after)
     }
 
-    static func handoffLine(_ file: URL) -> String {
-        L("请读这个材料盘，里面每段材料的截图路径也一并看一下：", "Please read this tray, and look at each item's screenshot too: ") + file.path
+    static func handoffLine(_ file: URL, sent: Int = 0, count: Int = 0) -> String {
+        let line = L("请读这个材料盘，里面每段材料的截图路径也一并看一下：", "Please read this tray, and look at each item's screenshot too: ") + file.path
+        guard let note = sentNote(sent: sent, count: count) else { return line }
+        return line + L("。", ". ") + note
+    }
+
+    /// When a tray went on after a hand-off: which items the agent has seen already.
+    static func sentNote(sent: Int, count: Int) -> String? {
+        guard sent > 0, count > sent else { return nil }
+        let old = sent == 1 ? L("第 1 段", "Item 1 was") : L("第 1–\(sent) 段", "Items 1–\(sent) were")
+        return L("\(old)之前已经交过，作为上下文就行；这次只处理第 \(sent + 1) 段起新加的，也只看这些段的截图。",
+                 "\(old) handed off before; treat them as context. This time, work only on item \(sent + 1) onward, and look only at their screenshots.")
     }
 
     // MARK: disk
@@ -360,6 +372,7 @@ final class Tray {
         meta.lastCapture = now
         let key = TrayStore.sourceKey(c)
         if !meta.sources.contains(key) { meta.sources.append(key) }
+        meta.lastSource = key
         if !meta.titleEdited { meta.title = TrayStore.autoTitle(meta) }
         let block = TrayStore.render(c)
         rendered[c.n] = block
@@ -401,8 +414,25 @@ final class Tray {
         save()
     }
 
+    var wasSent: Bool { isHandedOff || isFetched }
+
+    /// After a hand-off (or an agent fetching it), a capture from the same source as the latest one
+    /// carries on in this tray instead of starting a new one, unless it sat for 30 minutes.
+    func continues(with c: Capture, now: Date = Date()) -> Bool {
+        wasSent && now.timeIntervalSince(meta.lastCapture) <= TrayStore.idleLimit && meta.lastSource == TrayStore.sourceKey(c)
+    }
+
+    /// Opens a sent tray again; what is in it so far counts as handed off.
+    func reopenAfterSend() {
+        meta.sentCount = meta.count
+        TrayStore.clearFetched(dir)
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent("handed-off"))
+        save()
+    }
+
     /// Reopened from the menu: captures go here again.
     func reopen(now: Date = Date()) {
+        if wasSent { meta.sentCount = meta.count }
         TrayStore.clearFetched(dir)
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("handed-off"))
         meta.lastCapture = now
