@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TossOver — box it, toss it to your AI agent</title>
+<title>TossOver — box it, add a note, hand it to your AI agent</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<meta name="description" content="A macOS menu-bar app: box anything on screen and copy its text, or hand its text, screenshot, source link and your note to an AI agent in one paste.">
+<meta name="description" content="A macOS menu-bar app: box anything on screen and hand its text, screenshot, source link and your note to your AI agent in one paste, or let the agent fetch it.">
 <style>
 :root {
   --bg: #faf8f4; --panel: #ffffff; --ink: #1d1b18; --muted: #6b665e; --line: #e4dfd6;
@@ -41,6 +41,8 @@ header.top { display: flex; align-items: center; justify-content: space-between;
 .way .flow span { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 2px 9px; }
 .way .flow i { font-style: normal; color: var(--accent); }
 .way kbd, .demo-label kbd { font: 600 13px "SF Mono", ui-monospace, monospace; background: var(--soft); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; }
+.side { text-align: center; color: var(--muted); font-size: 15px; margin: 22px auto 0; max-width: 640px; }
+.side kbd { font: 600 13px "SF Mono", ui-monospace, monospace; background: var(--soft); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; color: var(--ink); }
 .demo-label { text-align: center; color: var(--muted); font-size: 14px; margin: 0 0 10px; }
 
 .hero { padding: 44px 0 26px; text-align: center; }
@@ -196,10 +198,10 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
   </header>
 
   <div class="hero">
-    <h1><span class="en">Box it. <em>Take the text</em>,<br>or toss it to your agent.</span><span class="zh">框一下，<em>拿走文字</em>，<br>或丢给你的 AI agent。</span></h1>
+    <h1><span class="en">Box it, add a note,<br><em>hand it to your AI agent.</em></span><span class="zh">框一下，说一句，<br><em>交给你的 AI agent。</em></span></h1>
     <p class="lede">
-      <span class="en">A macOS menu-bar app that turns anything you box on screen into text, or into a note for your AI agent.</span>
-      <span class="zh">一个 macOS 菜单栏小工具，把屏幕上框住的内容变成文字，或变成交给 AI agent 的材料。</span>
+      <span class="en">A macOS menu-bar app: whatever you box on screen reaches your agent with its text, screenshot, source link and your note, in one paste or fetched by the agent itself.</span>
+      <span class="zh">一个 macOS 菜单栏小工具：屏幕上框住的内容，连同文字、截图、来源链接和你的批注，一次粘贴交给 agent，或让 agent 自己来取。</span>
     </p>
     <div class="cta">
       <!-- The download buttons (here and after the FAQ) get their link and version from RELEASE in the script at the bottom. -->
@@ -215,22 +217,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     </div>
   </div>
 
-  <div class="ways">
-    <div class="way">
-      <div class="keys2"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>2</kbd></div>
-      <h3><span class="en">Copy the text</span><span class="zh">只复制文字</span></h3>
-      <p><span class="en">Box an area and its text is on the clipboard, ready to paste anywhere. No tray, no card.</span><span class="zh">框一块区域，文字就进了剪贴板，粘贴到哪里都行。不进收集盘，也不弹卡片。</span></p>
-      <div class="flow"><span><span class="en">Box</span><span class="zh">框选</span></span><i>→</i><span><span class="en">Text on the clipboard</span><span class="zh">文字进剪贴板</span></span><i>→</i><span>⌘V</span></div>
-    </div>
-    <div class="way">
-      <div class="keys2"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>1</kbd></div>
-      <h3><span class="en">Note for your agent</span><span class="zh">带批注交给 agent</span></h3>
-      <p><span class="en">Box an area, add a note, and it joins a tray with the screenshot and source. Paste one line to your agent. The card can also copy just the text.</span><span class="zh">框一块区域，加一句批注，它和截图、来源一起放进收集盘。给 agent 粘贴一行就行。卡片上也能只复制这段文字。</span></p>
-      <div class="flow"><span><span class="en">Box</span><span class="zh">框选</span></span><i>→</i><span><span class="en">Note</span><span class="zh">批注</span></span><i>→</i><span><span class="en">Tray</span><span class="zh">收集盘</span></span><i>→</i><span>Agent</span></div>
-    </div>
-  </div>
-
-  <p class="demo-label"><span class="en">Here is <kbd>⌘⇧1</kbd> in action:</span><span class="zh">下面演示 <kbd>⌘⇧1</kbd> 的流程：</span></p>
+  <p class="demo-label"><span class="en"><kbd>⌘⇧1</kbd> · box → note → your agent</span><span class="zh"><kbd>⌘⇧1</kbd> · 框选 → 批注 → 交给 agent</span></p>
   <div class="demo" aria-label="Animated demo">
     <div class="screen" id="screen">
       <div class="menubar"><span>12:30</span>
@@ -265,16 +252,18 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     <div class="steps">
       <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌘⇧1, drag over the passage.</span><span class="zh">按 ⌘⇧1，拖过那段内容。</span></div>
       <div class="step" data-step="2"><b><span class="n">2</span><span class="en">Add a note</span><span class="zh">加一句批注</span></b><span class="en">Type or dictate into the card. Or skip it.</span><span class="zh">在卡片里打字或语音输入，也可以不写。</span></div>
-      <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Hand it over</span><span class="zh">交出去</span></b><span class="en">Paste the tray line, or let the agent fetch it through MCP.</span><span class="zh">粘贴剪贴板里那一行，或让 agent 通过 MCP 自己来取。</span></div>
+      <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Hand it over</span><span class="zh">交出去</span></b><span class="en">Paste the line on your clipboard, or let the agent fetch the tray. Connect Claude Code, Codex or Cursor from the menu in one click.</span><span class="zh">粘贴剪贴板里那一行，或让 agent 自己来取。在菜单里一键连接 Claude Code、Codex 或 Cursor。</span></div>
     </div>
     <div class="note-small"><span class="en">Animated illustration of the real flow.</span><span class="zh">动画示意，流程与真实使用一致。</span></div>
   </div>
+
+  <p class="side"><span class="en">Just need the words? <kbd>⌘⇧2</kbd> copies the text of any box, ready to paste anywhere. No tray, no card.</span><span class="zh">只要文字？<kbd>⌘⇧2</kbd> 框一下就把文字放进剪贴板，粘贴到哪里都行，不进收集盘，也不弹卡片。</span></p>
 
   <div class="values">
     <div><b><span class="en">Free</span><span class="zh">免费</span></b><p><span class="en">No account, no paid tier, no trial.</span><span class="zh">不用注册，没有付费版，也没有试用期。</span></p></div>
     <div><b><span class="en">Open source</span><span class="zh">开源</span></b><p><span class="en">MIT license; read or build the code on GitHub.</span><span class="zh">MIT 许可证，代码在 GitHub 上，可以自己读、自己编译。</span></p></div>
     <div><b><span class="en">Stays on this Mac</span><span class="zh">只留在本机</span></b><p><span class="en">Text is read on your Mac, and the app makes no network connection.</span><span class="zh">文字在本机识别，应用不联网。</span></p></div>
-    <div><b><span class="en">Two shortcuts</span><span class="zh">两个快捷键</span></b><p><span class="en">⌘⇧2 copies the text; ⌘⇧1 makes a note for your agent.</span><span class="zh">⌘⇧2 复制文字，⌘⇧1 带批注交给 agent。</span></p></div>
+    <div><b><span class="en">Works with your agent</span><span class="zh">接上你的 agent</span></b><p><span class="en">Claude Code, Codex, Cursor in one click, or paste into any chat.</span><span class="zh">一键连接 Claude Code、Codex、Cursor，也能粘贴进任何聊天窗口。</span></p></div>
   </div>
 
   <section>
@@ -319,7 +308,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
           <div class="v-agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V3.5M9 12.5v1.5M15 12.5v1.5"/></svg>Agent</div>
         </div>
         <h3><span class="en">Agents can fetch it</span><span class="zh">agent 可以自己来取</span></h3>
-        <p><span class="en">Built-in MCP server. No paste at all.</span><span class="zh">自带 MCP 服务，连粘贴都不用。</span></p>
+        <p><span class="en">One click connects Claude Code, Codex or Cursor. Agents can also search your old trays.</span><span class="zh">一键连接 Claude Code、Codex 或 Cursor，agent 还能搜索以前的盘。</span></p>
       </div>
       <div class="feat">
         <div class="viz" aria-hidden="true">
@@ -395,7 +384,7 @@ Note: use this as the opening quote
     <details><summary><span class="en">Which permissions does it need?</span><span class="zh">需要哪些权限？</span></summary><p><span class="en">Screen Recording is required, to read the area you box. Automation is asked the first time you capture in a browser, to read the page address. Accessibility is optional, to read the file path of a PDF or document. It does not use the microphone.</span><span class="zh">必须的只有屏幕录制，用来读取你框选的区域。第一次在浏览器里框选时会问“自动化”权限，用来读取网页地址。“辅助功能”是可选的，用来读取 PDF 等文档的文件路径。它不使用麦克风。</span></p></details>
     <details><summary><span class="en">Does anything leave my Mac?</span><span class="zh">内容会上传吗？</span></summary><p><span class="en">No. Text is read on your Mac by Apple’s built-in recognition, and trays are plain files in ~/TossOver. TossOver makes no network connection. Your content goes to an agent only when you paste it or the agent fetches it.</span><span class="zh">不会。文字由 macOS 自带的识别功能在本机读出，收集盘就是 ~/TossOver 里的普通文件。TossOver 不联网。只有你粘贴出去，或 agent 来取的时候，内容才会交给 agent。</span></p></details>
     <details><summary><span class="en">Which Macs are supported?</span><span class="zh">支持哪些 Mac？</span></summary><p><span class="en">macOS 13 or later, Apple silicon or Intel. So far it is tested on one Apple silicon Mac. If it fails on yours, please open an issue on GitHub.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。目前只在一台 Apple 芯片的 Mac 上测试过。如果在你的 Mac 上有问题，请到 GitHub 提 issue。</span></p></details>
-    <details><summary><span class="en">How does it reach my agent?</span><span class="zh">怎么交给 agent？</span></summary><p><span class="en">Two ways. After each capture the clipboard holds one line with the tray’s path, so you paste it into Claude Code, Codex, Cursor or any agent that can read files. Or add the built-in MCP server, and the agent fetches the latest tray by itself.</span><span class="zh">两种方式。每次框选后，剪贴板里是一行带收集盘路径的话，粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。也可以接上自带的 MCP 服务，让 agent 自己来取最新的一盘。</span></p></details>
+    <details><summary><span class="en">How does it reach my agent?</span><span class="zh">怎么交给 agent？</span></summary><p><span class="en">Two ways. After each capture the clipboard holds one line with the tray’s path, so you paste it into Claude Code, Codex, Cursor or any agent that can read files. Or choose “Connect to an agent…” in the menu: TossOver shows what it will change in Claude Code, Codex or Cursor, and after you confirm, the agent fetches the latest tray itself and can search older ones.</span><span class="zh">两种方式。每次框选后，剪贴板里是一行带收集盘路径的话，粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。也可以在菜单里选“连接到 agent…”：TossOver 先告诉你会改 Claude Code、Codex 或 Cursor 的哪里，你确认后，agent 就能自己来取最新的一盘，也能搜索以前的盘。</span></p></details>
   </section>
 
   <section class="again">
@@ -413,7 +402,7 @@ Note: use this as the opening quote
 (function () {
   var body = document.body, screen = document.getElementById('screen');
   // Bump these for a new release: every download link and button label on the page follows.
-  var RELEASE = { version: '0.3.2', size: '0.5 MB' };
+  var RELEASE = { version: '0.4.0', size: '0.5 MB' };
   document.querySelectorAll('a.dl').forEach(function (a) {
     a.href = 'https://github.com/kcaseymei/tossover/releases/download/v' + RELEASE.version + '/TossOver-' + RELEASE.version + '.zip';
   });

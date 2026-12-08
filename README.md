@@ -2,27 +2,28 @@
 
 # TossOver
 
-**Box anything on your screen. Copy its text, or toss it over to your AI agent with a screenshot, the source link and your note, in one paste.**
+**Box anything on your screen, add a note, and hand it to your AI agent: text, screenshot, source link and note, in one paste or fetched by the agent itself.**
 
 TossOver is a small macOS menu-bar app for people who read articles, PDFs and apps and then hand material to Claude Code, Codex or a web chat. Instead of *screenshot → paste → explain where it came from*, you box the passage, optionally say or type a note, and paste one line.
 
 [中文说明](README.zh-CN.md)
 
-## Two ways to use it
+## How it works
 
-| Shortcut | What happens | Use it when |
-|---|---|---|
-| **⌘⇧2 — copy the text** | Box an area; its text is on the clipboard, ready to paste anywhere. No tray, no card. | You just want the words. |
-| **⌘⇧1 — note for your agent** | Box an area → add a note on the card → it joins a tray with the screenshot and source → paste one line to your agent. The card also has **Copy just this text**. | You are collecting material for Claude Code, Codex or a chat. |
+1. **⌘⇧1** — box a passage on screen.
+2. **Add a note** on the card that appears: type it, dictate it, or skip it.
+3. **Hand it over** — paste the one line on your clipboard into Claude Code, Codex or any chat, or let a connected agent fetch the tray itself.
+
+Just need the words? **⌘⇧2** copies the text of any box, with no tray and no card.
 
 ## What it does
 
-- **⌘⇧2 — just the text.** Box an area and its text goes straight to the clipboard, with wrapped lines joined and lists kept.
 - **⌘⇧1 — add to the tray.** Box an area. TossOver reads the text on your Mac (Apple Vision, many languages), saves the screenshot and records where it came from: app, window title, browser URL, a link that jumps back to the passage, or the local file path.
 - **A card for your note.** A small card appears bottom-right with the first recognized line. Its note field already has the keyboard, so you can type or use any dictation tool (macOS Dictation, [Handy](https://github.com/cjpais/Handy), …). Leave it alone and it closes after 6 seconds; the keyboard goes back to the app you were reading. **Copy just this text** on the card puts this capture's text on the clipboard instead of the hand-off line; the capture stays in the tray.
 - **The clipboard is ready.** After every capture the clipboard holds one line that asks the agent to read the tray file — or the full text, if you switch that on in the menu.
 - **One tray, started for you.** Captures collect in the current tray. A new tray starts when an agent fetched the current one, after 30 minutes without a capture, or when you press **⌘⇧N**. Trays are named after the first source and are never deleted automatically.
-- **MCP server.** Agents can fetch the latest tray themselves, so you do not even paste.
+- **One-click connect.** *Connect to an agent…* in the menu links Claude Code, Codex or Cursor, so the agent fetches your trays and searches old ones itself.
+- **⌘⇧2 — just the text.** Box an area and its text goes straight to the clipboard, with wrapped lines joined and lists kept.
 
 A tray is a plain markdown file:
 
@@ -47,7 +48,7 @@ Requires macOS 13 or later, on an Apple silicon or Intel Mac.
 
 **Download**
 
-1. Download `TossOver-0.3.2.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
+1. Download `TossOver-0.4.0.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
 2. Move `TossOver.app` into your Applications folder and open it.
 3. macOS blocks it the first time, because the app is not notarized by Apple. Click **Done** (not Move to Trash), then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (On macOS 14 and earlier you can also right-click the app and choose Open.)
 4. TossOver explains the Screen Recording permission. Turn it on, then start TossOver again. Look for the paper-plane icon in the menu bar.
@@ -76,15 +77,24 @@ Text recognition runs on your Mac. Captures stay in `~/TossOver/trays`; TossOver
 
 **Paste.** After a capture, paste into Claude Code or Codex: the line points at the tray file, and the agent reads the text and the screenshots.
 
-**MCP.** Register the bundled server once, then ask the agent to "get my latest TossOver tray":
+**Connect (MCP).** Choose **Connect to an agent…** in the menu. TossOver lists the agents it finds (Claude Code, Codex, Cursor), shows exactly what it will change, and changes it only after you confirm. It backs up each config file first (`<file>.tossover-backup-<time>`), never replaces another tossover entry without asking, and has a Disconnect button. Then ask the agent to "get my latest TossOver tray".
 
-```bash
-claude mcp add --scope user tossover -- "$HOME/Applications/TossOver.app/Contents/MacOS/tossover-mcp"
-```
+| Agent | What changes |
+|---|---|
+| Claude Code | runs `claude mcp add --scope user tossover -- <app>/Contents/MacOS/tossover-mcp` (edits `~/.claude.json`) |
+| Codex | adds a `[mcp_servers.tossover]` table to `~/.codex/config.toml` |
+| Cursor | adds `tossover` to `mcpServers` in `~/.cursor/mcp.json` |
 
-(If the app is in `/Applications`, use `/Applications/TossOver.app/Contents/MacOS/tossover-mcp`.)
+Move TossOver into Applications before connecting: a freshly downloaded app runs from a temporary copy until it is moved.
 
-Tools: `list_trays`, `get_tray` (marks the tray as fetched, so your next capture starts a new one), `mark_tray_fetched`. The server only reads `~/TossOver/trays`; it never deletes.
+Tools:
+
+- `list_trays` — recent trays with their capture counts.
+- `get_tray` — one tray's markdown and screenshot paths; marks it as fetched, so your next capture starts a new tray (`mark_fetched: false` only peeks).
+- `search_trays` — search every tray, old ones included, for a word or phrase (case-insensitive). Each hit gives the tray, date, capture number, source and a snippet. Read-only.
+- `mark_tray_fetched` — mark a tray as done without reading it.
+
+The server only reads `~/TossOver/trays` (and the older `~/TossOver/baskets`); its only write is a `fetched` marker file per tray. It never deletes.
 
 ## Good to know
 

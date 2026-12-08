@@ -2,27 +2,28 @@
 
 # TossOver
 
-**框选屏幕上的任何内容：只拿走文字，或者连同截图、来源链接和你的批注，一次粘贴交给 AI agent。**
+**框选屏幕上的任何内容，说一句批注，交给你的 AI agent：文字、截图、来源链接和批注，一次粘贴，或让 agent 自己来取。**
 
 TossOver 是一个 macOS 菜单栏小工具，给经常读文章、PDF、各种应用，然后把材料交给 Claude Code、Codex 或网页版聊天的人用。原来要“截图 → 粘贴 → 解释这是哪里的”，现在是框一下、说一句或打一句批注、粘贴一行。
 
 [English](README.md)
 
-## 两种用法
+## 怎么用
 
-| 快捷键 | 会发生什么 | 适合 |
-|---|---|---|
-| **⌘⇧2 只复制文字** | 框一块区域，文字就进了剪贴板，粘贴到哪里都行。不进收集盘，也不弹卡片。 | 只想要那几行字。 |
-| **⌘⇧1 带批注交给 agent** | 框一块区域 → 在卡片上写批注 → 和截图、来源一起放进收集盘 → 给 agent 粘贴一行。卡片上也有 **只复制这段文字**。 | 在给 Claude Code、Codex 或聊天窗口收集材料。 |
+1. **⌘⇧1**：框选屏幕上的一段内容。
+2. **加一句批注**：在弹出的卡片里打字、语音输入，或者不写。
+3. **交出去**：把剪贴板里那一行粘贴给 Claude Code、Codex 或任何聊天窗口；或者让已连接的 agent 自己来取。
+
+只要文字？**⌘⇧2** 框一下就把文字放进剪贴板，不进收集盘，也不弹卡片。
 
 ## 能做什么
 
-- **⌘⇧2 只要文字。** 框选后文字直接进剪贴板，换行接好，列表保留，中文标点修正。
 - **⌘⇧1 放进收集盘。** 框选一块区域。TossOver 在本机识别文字（Apple Vision，支持多种语言），保存截图，并记下来源：应用、窗口标题、浏览器网址、能跳回原文那一段的链接，或本地文件路径。
 - **写批注的小卡片。** 右下角出现一张卡片，显示识别出的第一行。批注框已经拿到键盘，可以直接打字，也可以用任何语音输入工具（macOS 听写、[Handy](https://github.com/cjpais/Handy) 等）。不理它，6 秒后自动消失，键盘回到你原来在看的应用。卡片上的 **只复制这段文字** 会把这一段的文字放进剪贴板，代替交接那一行；材料仍留在盘里。
 - **剪贴板自动备好。** 每次截取后，剪贴板里是一行请 agent 读托盘文件的话；在菜单里可以改成放全文。
 - **一个盘，自动开新盘。** 截取都进当前这一盘。当前盘被 agent 取走、30 分钟没有新截取、或你按 **⌘⇧N** 时，开新的一盘。盘按第一个来源自动取名，不会自动删除。
-- **MCP 服务。** agent 可以自己来取最新一盘，连粘贴都省了。
+- **一键连接 agent。** 菜单里的“连接到 agent…”可以接上 Claude Code、Codex 或 Cursor，agent 自己来取收集盘，也能搜索以前的盘。
+- **⌘⇧2 只要文字。** 框选后文字直接进剪贴板，换行接好，列表保留，中文标点修正。
 
 一盘就是一个普通的 markdown 文件：
 
@@ -47,7 +48,7 @@ TossOver 是一个 macOS 菜单栏小工具，给经常读文章、PDF、各种�
 
 **下载安装**
 
-1. 在 [Releases](https://github.com/kcaseymei/tossover/releases) 页面下载 `TossOver-0.3.2.zip` 并解压。
+1. 在 [Releases](https://github.com/kcaseymei/tossover/releases) 页面下载 `TossOver-0.4.0.zip` 并解压。
 2. 把 `TossOver.app` 拖进“应用程序”文件夹，打开它。
 3. 第一次打开会被 macOS 拦住，因为这个应用没有经过苹果公证。点**完成**（不要点“移到废纸篓”），再打开**系统设置 → 隐私与安全性**，往下找到提示，点**仍要打开**。（macOS 14 及更早版本也可以右键点应用选“打开”。）
 4. TossOver 会说明屏幕录制权限。打开权限后重新启动 TossOver，菜单栏里会出现纸飞机图标。
@@ -76,15 +77,24 @@ git clone https://github.com/kcaseymei/tossover.git && cd tossover && ./build.sh
 
 **粘贴。** 截取后到 Claude Code 或 Codex 里粘贴：那一行指向托盘文件，agent 会去读文字和截图。
 
-**MCP。** 注册一次自带的服务，之后对 agent 说“取我最新的 TossOver 托盘”：
+**连接（MCP）。** 在菜单里选 **连接到 agent…**。TossOver 会列出它找到的 agent（Claude Code、Codex、Cursor），先告诉你具体会改什么，你确认后才改。改之前会备份配置文件（`<文件>.tossover-backup-<时间>`），已有别的 tossover 条目时不会悄悄覆盖，也可以随时点“断开”。之后对 agent 说“取我最新的 TossOver 收集盘”就行。
 
-```bash
-claude mcp add --scope user tossover -- "$HOME/Applications/TossOver.app/Contents/MacOS/tossover-mcp"
-```
+| Agent | 会改什么 |
+|---|---|
+| Claude Code | 运行 `claude mcp add --scope user tossover -- <应用>/Contents/MacOS/tossover-mcp`（改 `~/.claude.json`） |
+| Codex | 在 `~/.codex/config.toml` 里加一段 `[mcp_servers.tossover]` |
+| Cursor | 在 `~/.cursor/mcp.json` 的 `mcpServers` 里加上 `tossover` |
 
-（应用放在 `/Applications` 时，路径换成 `/Applications/TossOver.app/Contents/MacOS/tossover-mcp`。）
+连接前请先把 TossOver 拖进“应用程序”：刚下载的应用在挪动之前是从临时位置运行的。
 
-工具：`list_trays`、`get_tray`（会把这一盘标记为已取走，你下次截取就开新盘）、`mark_tray_fetched`。服务只读 `~/TossOver/trays`，从不删除。
+工具：
+
+- `list_trays`：最近的收集盘和每盘的材料数。
+- `get_tray`：一盘的 markdown 和截图路径；会把这一盘标记为已取走，你下次截取就开新盘（`mark_fetched: false` 只看不标记）。
+- `search_trays`：在所有收集盘里（包括以前的）搜一个词或一句话，不分大小写。每条结果给出盘名、日期、第几段材料、来源和一小段上下文。只读。
+- `mark_tray_fetched`：不读内容，直接把一盘标记为已取走。
+
+服务只读 `~/TossOver/trays`（以及更早的 `~/TossOver/baskets`），唯一的写入是每盘一个 `fetched` 标记文件，从不删除。
 
 ## 需要知道的
 
