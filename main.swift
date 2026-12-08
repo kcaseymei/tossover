@@ -14,8 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let card = CaptureCard()
     let trayWindow = TrayWindow()
     var appBeforeCapture: NSRunningApplication?
+    var dragStart: NSPoint?           // where the capture drag began (screen points)
+    var dragMonitor: Any?
+    var lastBox: NSRect?              // the boxed area of the capture being added
     let shortcutsWindow = ShortcutsWindow()
     let connectWindow = ConnectWindow()
+    let dot = FloatingDot()
+    var dotItem: NSMenuItem!
     var forceNewTray = false          // the next capture starts a new tray
     var clipboardHeld = false         // the user copied one capture's text from the card: leave it until the next capture
     var previousItem: NSMenuItem!
@@ -55,6 +60,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         card.onClose = { [weak self] in self?.updateClipboard() }
         // "Copy just this text" on the card: keep that on the clipboard until the next capture.
         card.onCopyText = { [weak self] text in self?.setClipboard(text); self?.clipboardHeld = true }
+        card.onHandOff = { [weak self] in
+            self?.clipboardHeld = false
+            self?.flash(L("已备好，粘贴给 agent", "Ready: paste it to your agent"))
+        }
         trayWindow.onRenamed = { [weak self] in self?.updateClipboard() }
         // Carry on with the latest tray after a restart; the 30-minute and fetched rules still apply.
         tray = TrayStore.list().first.flatMap { Tray(opening: $0) }
@@ -70,12 +79,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let wantsLogin = UserDefaults.standard.object(forKey: "wantsLogin") as? Bool ?? true
         if !demo && wantsLogin && SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
         refreshLoginItem()
+        dot.onCapture = { [weak self] in self?.grabToBasket() }
+        dot.onOpenTray = { [weak self] in self?.openBasket() }
+        dot.onHide = { [weak self] in self?.toggleDot() }
+        if !demo || ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "dot" { dot.update() }
         if !demo && !CGPreflightScreenCaptureAccess() { DispatchQueue.main.async { self.showGuide() } }
         if demo {
             var s = CaptureSource()
             s.app = "Google Chrome"; s.windowTitle = "How to fix your entire life in 1 day"
             s.url = "https://example.com/life"
             appBeforeCapture = NSWorkspace.shared.frontmostApplication
+            if let v = NSScreen.main?.visibleFrame {   // pretend a box in the middle of the screen
+                lastBox = NSRect(x: v.midX - 260, y: v.midY - 60, width: 520, height: 180)
+            }
             addToTray(text: "You are not where you want to be because you are not the person who would be there.\n第二段中文。",
                       image: URL(fileURLWithPath: "/nonexistent.png"), source: s)
             if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "connect" {   // look at the connect window
@@ -115,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         fullTextItem = menu.addItem(withTitle: L("剪贴板放全文（不勾 = 放托盘文件路径）", "Clipboard gets the full text (off = the tray file path)"), action: #selector(toggleFullText), keyEquivalent: "")
         menu.addItem(withTitle: L("连接到 agent…", "Connect to an agent…"), action: #selector(showConnect), keyEquivalent: "")
+        dotItem = menu.addItem(withTitle: L("显示悬浮按钮", "Show floating button"), action: #selector(toggleDot), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L("快捷键…", "Shortcuts…"), action: #selector(showShortcuts), keyEquivalent: "")
         menu.addItem(withTitle: L("使用说明和权限…", "How to use and permissions…"), action: #selector(showGuide), keyEquivalent: "")
@@ -151,6 +168,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// (while Screen Recording is not granted yet) and from the menu.
     @objc func showShortcuts() { shortcutsWindow.show() }
     @objc func showConnect() { connectWindow.show() }
+
+    @objc func toggleDot() {
+        FloatingDot.isHidden.toggle()
+        dot.update()
+        if FloatingDot.isHidden { flash(L("悬浮按钮已隐藏，可在菜单里打开", "Floating button hidden; turn it on in the menu")) }
+    }
 
     @objc func showGuide() {
         let granted = CGPreflightScreenCaptureAccess()
@@ -299,6 +322,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         fullTextItem.state = clipboardFullText ? .on : .off
+        dotItem.state = FloatingDot.isHidden ? .off : .on
         func short(_ t: String) -> String { t.count > 36 ? String(t.prefix(36)) + "…" : t }
         // Name the current tray, so it is clear which one captures go into.
         if let t = tray, !forceNewTray {
@@ -341,13 +365,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         task.arguments = ["-i", "-x", path]
+        // Watch where the drag starts, so the strip can sit next to the box afterwards.
+        dragStart = nil
+        dragMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
+            if self?.dragStart == nil { self?.dragStart = NSEvent.mouseLocation }
+        }
         task.terminationHandler = { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.busy = false
+                if let m = self.dragMonitor { NSEvent.removeMonitor(m); self.dragMonitor = nil }
                 let endPoint = NSEvent.mouseLocation   // where the drag ended
                 guard let image = NSImage(contentsOfFile: path),
                       let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
+                self.lastBox = Self.boxedArea(start: self.dragStart, end: endPoint, pixels: NSSize(width: cg.width, height: cg.height))
                 if newTray { self.forceNewTray = true }   // only once the capture really happened
                 // The card comes up at once with what is known already (app and window title);
                 // recognition runs in the background, then the URL / file path lookup.
@@ -393,8 +424,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         c = t.add(c)
         trayWindow.tray = t
         updateClipboard(force: true)
-        card.show(c, in: t, isNewTray: isNew, previousApp: appBeforeCapture)
+        card.show(c, in: t, isNewTray: isNew, previousApp: appBeforeCapture, near: lastBox)
+        lastBox = nil
         return (t, c.n)
+    }
+
+    /// The boxed area in screen points: from the drag's start and end when they agree with the image size,
+    /// otherwise the image size laid out up-left of where the mouse was released (the usual drag direction).
+    static func boxedArea(start: NSPoint?, end: NSPoint, pixels: NSSize) -> NSRect {
+        let scale = (NSScreen.screens.first { $0.frame.contains(end) } ?? NSScreen.main)?.backingScaleFactor ?? 2
+        let size = NSSize(width: pixels.width / scale, height: pixels.height / scale)
+        if let s = start {
+            let r = NSRect(x: min(s.x, end.x), y: min(s.y, end.y), width: abs(s.x - end.x), height: abs(s.y - end.y))
+            if abs(r.width - size.width) < 12 && abs(r.height - size.height) < 12 { return r }
+        }
+        return NSRect(x: end.x - size.width, y: end.y, width: size.width, height: size.height)
     }
 
     @objc func grab() {

@@ -1,4 +1,5 @@
-// The capture card: a small panel in the bottom-right corner right after a capture.
+// The capture strip: a small panel next to the boxed area right after a capture
+// (bottom-right of the screen when the box is unknown), with 复制 / 交给 AI / ▾ buttons.
 // It shows the first recognized line (click it to edit the text) and a note field that
 // takes the keyboard, so Handy (hold Right Option) pastes a spoken note into it.
 // Left alone it closes after 6 seconds and the keyboard goes back to the app in front before.
@@ -65,7 +66,8 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     var onChange: (() -> Void)?   // the tray text changed
     var onClose: (() -> Void)?
-    var onCopyText: ((String) -> Void)?   // "Copy just this text": the text of this capture only
+    var onCopyText: ((String) -> Void)?   // 复制 / Copy: the text of this capture only
+    var onHandOff: (() -> Void)?          // 交给 AI / Hand to AI: the hand-off line goes on the clipboard
 
     private var panel: CardPanel?
     private var tray: Tray?
@@ -79,6 +81,9 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     private var header: NSTextField!
     private var firstLine: NSButton!
     private var copyButton: NSButton!
+    private var handButton: NSButton!
+    private var intentButton: NSButton!
+    private var anchor: NSRect?          // the boxed area on screen (points); the strip sits next to it
     private var editorScroll: NSScrollView!
     private var editor: NSTextView!
     private var note: NSTextField!
@@ -87,9 +92,11 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     var isOpen: Bool { panel?.isVisible ?? false }
 
     /// previousApp: the app in front when the hotkey was pressed; it gets the keyboard back on close.
-    func show(_ c: Capture, in tray: Tray, isNewTray: Bool, previousApp: NSRunningApplication?) {
+    /// box: the captured area in screen points, when known; the strip appears next to it.
+    func show(_ c: Capture, in tray: Tray, isNewTray: Bool, previousApp: NSRunningApplication?, near box: NSRect? = nil) {
         close(returnFocus: false)
         build()
+        anchor = box
         self.n = c.n
         self.tray = tray
         if let p = previousApp, p.processIdentifier != ProcessInfo.processInfo.processIdentifier { self.previousApp = p }
@@ -115,9 +122,11 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     @objc func done() { close(returnFocus: true) }
 
-    static var copyTitle: String { L("只复制这段文字", "Copy just this text") }
+    static var copyTitle: String { L("复制", "Copy") }
+    static var handTitle: String { L("交给 AI", "Hand to AI") }
 
-    /// Puts this capture's text (with any edits) on the clipboard. The capture stays in the tray.
+    /// 复制: puts this capture's text (with any edits) on the clipboard and closes shortly after.
+    /// The capture stays in the tray; the clipboard keeps the text until the next capture.
     @objc func copyText() {
         commit()
         guard let text = tray?.capture(n)?.text, text != Self.pendingText else {
@@ -125,7 +134,43 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         }
         onCopyText?(text)
         flashCopy(L("已复制 ✓", "Copied ✓"))
-        deadline = max(deadline, Date().addingTimeInterval(2))
+        pinned = false
+        deadline = Date().addingTimeInterval(0.9)
+    }
+
+    /// 交给 AI: the note is final; the hand-off line goes on the clipboard and the strip closes.
+    @objc func handOff() {
+        commit()
+        onHandOff?()
+        close(returnFocus: true)
+    }
+
+    /// Preset requests for the agent; picking one fills the note, which stays editable.
+    static var intents: [String] {
+        [L("总结一下", "Summarize this"), L("解释一下", "Explain this"), L("翻译成中文", "Translate into English"), L("找出处", "Find the source")]
+    }
+
+    @objc private func showIntents(_ sender: NSButton) {
+        let menu = NSMenu()
+        for (i, t) in Self.intents.enumerated() {
+            let item = menu.addItem(withTitle: t, action: #selector(pickIntent(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = i
+        }
+        deadline = max(deadline, Date().addingTimeInterval(Self.idle))
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+    }
+
+    @objc private func pickIntent(_ item: NSMenuItem) {
+        let t = Self.intents[item.tag]
+        let current = note.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        note.stringValue = current.isEmpty ? t : current + L("；", "; ") + t
+        commit()
+        layout()
+        panel?.makeKeyAndOrderFront(nil)
+        panel?.makeFirstResponder(note)
+        note.currentEditor()?.selectedRange = NSRange(location: (note.stringValue as NSString).length, length: 0)
+        deadline = Date().addingTimeInterval(Self.idle)
     }
 
     private func flashCopy(_ title: String) {
@@ -193,11 +238,10 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     func textDidChange(_ notification: Notification) { commit() }
 
-    /// Return or Esc in the note field closes the card; Esc in the text editor too.
+    /// Return in the note field = 交给 AI; Esc closes (the hand-off line is still ready). Esc in the text editor too.
     func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
-        if sel == #selector(NSResponder.insertNewline(_:)) || sel == #selector(NSResponder.cancelOperation(_:)) {
-            done(); return true
-        }
+        if sel == #selector(NSResponder.insertNewline(_:)) { handOff(); return true }
+        if sel == #selector(NSResponder.cancelOperation(_:)) { done(); return true }
         return false
     }
     func textView(_ textView: NSTextView, doCommandBy sel: Selector) -> Bool {
@@ -234,10 +278,26 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         guard let p = panel else { return }
         stack.layoutSubtreeIfNeeded()
         let h = stack.fittingSize.height
-        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main ?? NSScreen.screens[0]
-        let v = screen.visibleFrame
-        // Bottom-right corner (system notifications use the top-right); the bottom edge stays put when the card grows.
-        p.setFrame(NSRect(x: v.maxX - Self.width - 16, y: v.minY + 16, width: Self.width, height: h), display: true)
+        p.setFrame(Self.place(size: NSSize(width: Self.width, height: h), near: anchor), display: true)
+    }
+
+    /// Next to the box: below it, left edges lined up; above it when there is no room below;
+    /// otherwise the bottom-right corner of that screen. Always inside the screen the box is on.
+    static func place(size: NSSize, near box: NSRect?, screens: [NSRect]? = nil, gap: CGFloat = 8) -> NSRect {
+        let frames = screens ?? NSScreen.screens.map(\.visibleFrame)
+        let probe = box.map { NSPoint(x: $0.midX, y: $0.midY) } ?? NSEvent.mouseLocation
+        let v = frames.first { $0.contains(probe) } ?? frames.first { box?.intersects($0) == true } ?? NSScreen.main?.visibleFrame ?? frames[0]
+        guard let b = box else {
+            return NSRect(x: v.maxX - size.width - 16, y: v.minY + 16, width: size.width, height: size.height)
+        }
+        let x = min(max(b.minX, v.minX + gap), v.maxX - size.width - gap)
+        if b.minY - gap - size.height >= v.minY + gap {
+            return NSRect(x: x, y: b.minY - gap - size.height, width: size.width, height: size.height)
+        }
+        if b.maxY + gap + size.height <= v.maxY - gap {
+            return NSRect(x: x, y: b.maxY + gap, width: size.width, height: size.height)
+        }
+        return NSRect(x: v.maxX - size.width - 16, y: v.minY + 16, width: size.width, height: size.height)
     }
 
     private func build() {
@@ -264,15 +324,11 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         header.textColor = .secondaryLabelColor
         header.lineBreakMode = .byTruncatingTail
         header.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let doneButton = NSButton(title: L("收起", "Done"), target: self, action: #selector(done))
+        let doneButton = NSButton(title: "✕", target: self, action: #selector(done))
         doneButton.bezelStyle = .inline
         doneButton.controlSize = .small
-        copyButton = NSButton(title: Self.copyTitle, target: self, action: #selector(copyText))
-        copyButton.bezelStyle = .inline
-        copyButton.controlSize = .small
-        copyButton.toolTip = L("把这一段的文字放进剪贴板，可以粘贴到任何地方；材料仍留在盘里",
-                               "Put this capture's text on the clipboard to paste anywhere; it stays in the tray")
-        let top = NSStackView(views: [header, NSView(), copyButton, doneButton])
+        doneButton.toolTip = L("收起（Esc）。材料已在盘里，剪贴板里是交接那一行", "Close (Esc). The capture is in the tray; the clipboard holds the hand-off line")
+        let top = NSStackView(views: [header, NSView(), doneButton])
         top.orientation = .horizontal
 
         firstLine = NSButton(title: "", target: self, action: #selector(editText))
@@ -295,7 +351,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         editorScroll.heightAnchor.constraint(equalToConstant: 150).isActive = true
 
         note = NSTextField(string: "")
-        note.placeholderString = L("批注：直接打字或用语音输入；回车收起", "Note: type or dictate; Return to close")
+        note.placeholderString = L("批注：打字或语音输入；回车 = 交给 AI", "Note: type or dictate; Return = Hand to AI")
         note.font = .systemFont(ofSize: 13)
         note.delegate = self
         note.cell?.wraps = true
@@ -304,7 +360,22 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         note.maximumNumberOfLines = 6
         note.preferredMaxLayoutWidth = Self.width - 24
 
-        stack = NSStackView(views: [top, firstLine, editorScroll, note])
+        copyButton = NSButton(title: Self.copyTitle, target: self, action: #selector(copyText))
+        copyButton.bezelStyle = .rounded
+        copyButton.toolTip = L("只把这一段的文字放进剪贴板，粘贴到哪里都行；材料仍留在盘里",
+                               "Put just this capture's text on the clipboard to paste anywhere; it stays in the tray")
+        handButton = NSButton(title: Self.handTitle, target: self, action: #selector(handOff))
+        handButton.bezelStyle = .rounded
+        handButton.bezelColor = .controlAccentColor
+        handButton.toolTip = L("剪贴板里放好交接那一行，粘贴给 agent（回车）", "Put the hand-off line on the clipboard to paste to your agent (Return)")
+        intentButton = NSButton(title: "▾", target: self, action: #selector(showIntents(_:)))
+        intentButton.bezelStyle = .rounded
+        intentButton.toolTip = L("常用要求：总结、解释、翻译、找出处", "Common requests: summarize, explain, translate, find the source")
+        let actions = NSStackView(views: [copyButton, NSView(), handButton, intentButton])
+        actions.orientation = .horizontal
+        actions.spacing = 4
+
+        stack = NSStackView(views: [top, firstLine, editorScroll, note, actions])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
@@ -317,7 +388,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
             stack.topAnchor.constraint(equalTo: bg.topAnchor),
             stack.widthAnchor.constraint(equalToConstant: Self.width),
         ])
-        for v in [top, firstLine!, editorScroll!, note!] as [NSView] {
+        for v in [top, firstLine!, editorScroll!, note!, actions] as [NSView] {
             v.widthAnchor.constraint(equalToConstant: Self.width - 24).isActive = true
         }
         p.contentView = bg

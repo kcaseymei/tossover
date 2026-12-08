@@ -1,5 +1,6 @@
 // Checks for the tray model (naming, markdown, new-tray rules). Run with ./test.sh
 import Foundation
+import AppKit
 
 Lang.forced = "zh"
 var failures = 0
@@ -216,6 +217,15 @@ var ce = chart; ce.windowTitle = "Chart page"
 let fe = Tray(first: ce, now: t0); fe.add(ce, now: t0)
 check(fe.text.contains("\n⚠ Read the screenshot for this one\n") && TrayStore.imageFirstCaptures(fe.text).map { $0.n } == [1], "english flag line")
 Lang.forced = "zh"
+
+// Where the capture strip goes (next to the box, never off the screen the box is on)
+let scr = [NSRect(x: 0, y: 0, width: 1440, height: 875), NSRect(x: 1440, y: 0, width: 1920, height: 1055)]
+let sz = NSSize(width: 380, height: 120)
+check(CaptureCard.place(size: sz, near: NSRect(x: 200, y: 400, width: 500, height: 200), screens: scr) == NSRect(x: 200, y: 272, width: 380, height: 120), "strip below the box, left edges lined up")
+check(CaptureCard.place(size: sz, near: NSRect(x: 200, y: 60, width: 500, height: 200), screens: scr) == NSRect(x: 200, y: 268, width: 380, height: 120), "strip above when no room below")
+check(CaptureCard.place(size: sz, near: NSRect(x: 0, y: 30, width: 1440, height: 800), screens: scr) == NSRect(x: 1044, y: 16, width: 380, height: 120), "box fills the screen: bottom-right corner")
+check(CaptureCard.place(size: sz, near: NSRect(x: 1300, y: 400, width: 100, height: 100), screens: scr).maxX == 1432, "pulled in from the right edge")
+check(CaptureCard.place(size: sz, near: NSRect(x: 1500, y: 500, width: 300, height: 200), screens: scr) == NSRect(x: 1500, y: 372, width: 380, height: 120), "second display: stays on the display of the box")
 
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)
