@@ -84,7 +84,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     /// After a language change: build the card again next time.
     func reset() { close(returnFocus: false); panel = nil }
 
-    /// The recognized text arrived for capture n: show it and give Casey the full time to look at it.
+    /// The recognized text arrived for capture n: show it and give the user the full time to look at it.
     func textArrived(_ n: Int, in tray: Tray) {
         guard n == self.n, tray === self.tray, let c = tray.capture(n) else { return }
         if editor.string == Self.pendingText { editor.string = c.text }
@@ -107,7 +107,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         let hadKeyboard = p.isKeyWindow
         p.orderOut(nil)
         // Only pull the earlier app forward when the card still had the keyboard:
-        // if Casey already clicked somewhere else, leave her there.
+        // if the user already clicked somewhere else, leave them there.
         if returnFocus && hadKeyboard { previousApp?.activate() }
         onClose?()
     }

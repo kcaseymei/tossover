@@ -86,7 +86,7 @@ Tools: `list_trays`, `get_tray` (marks the tray as fetched, so your next capture
 
 ## Development
 
-`./build.sh --package` makes `dist/TossOver-<version>.zip` (universal binary, ad hoc signed). `./test.sh` checks the tray model, the text layout and the jump links without the screen. Working notes are in [docs/dev-notes.md](docs/dev-notes.md).
+`./build.sh --package` makes `dist/TossOver-<version>.zip` (universal binary, ad hoc signed). `./test.sh` checks the tray model, the text layout and the jump links without the screen.
 
 ## License
 

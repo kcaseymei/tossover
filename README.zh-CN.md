@@ -86,7 +86,7 @@ claude mcp add --scope user tossover -- "$HOME/Applications/TossOver.app/Content
 
 ## 开发
 
-`./build.sh --package` 生成 `dist/TossOver-<版本>.zip`（通用二进制，临时签名）。`./test.sh` 不需要屏幕，检查托盘模型、文字排版和跳转链接。工作笔记在 [docs/dev-notes.md](docs/dev-notes.md)。
+`./build.sh --package` 生成 `dist/TossOver-<版本>.zip`（通用二进制，临时签名）。`./test.sh` 不需要屏幕，检查托盘模型、文字排版和跳转链接。
 
 ## 许可证
 

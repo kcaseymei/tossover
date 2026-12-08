@@ -1,5 +1,5 @@
 // tossover-mcp: a local MCP server (stdio, one JSON-RPC message per line) that lets an agent
-// such as Claude Code read TossOver trays without Casey pasting anything.
+// such as Claude Code read TossOver trays without the user pasting anything.
 // It only reads ~/TossOver/trays and writes one marker file ("fetched") per tray; it never deletes.
 import Foundation
 

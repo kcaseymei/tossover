@@ -34,7 +34,7 @@ struct Capture {
 
 struct TrayMeta: Codable {
     var title = ""             // the "# " heading
-    var titleEdited = false    // Casey typed her own title: stop auto-naming
+    var titleEdited = false    // the user typed their own title: stop auto-naming
     var baseTitle = ""         // first source's title, or "App HH:mm"
     var created = Date()
     var lastCapture = Date()
@@ -273,7 +273,7 @@ final class Tray {
         return true
     }
 
-    /// Casey's own title: heading and folder follow it. Empty = back to the automatic name.
+    /// The user's own title: heading and folder follow it. Empty = back to the automatic name.
     func rename(_ newTitle: String) {
         let t = newTitle.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
         meta.titleEdited = !t.isEmpty
