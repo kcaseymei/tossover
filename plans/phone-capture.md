@@ -1,6 +1,6 @@
 # Idea: save from phone AI chats into TossOver
 
-Status: idea and research only (2026-12-07). Nothing is built and no option is chosen.
+Status: approved to build (2026-12-07): option 2, the relay, for Claude and ChatGPT.
 
 ## The idea
 
@@ -50,10 +50,10 @@ TossOver today promises that it sends nothing anywhere. Option 2 changes that. H
 - 2026-12-07, Casey: the relay runs on Cloudflare Workers (one provider, commercial use allowed on the free plan, built-in KV storage and OAuth provider). Vercel + Supabase was the alternative.
 - 2026-12-07, Casey: the Cloudflare account exists (the same one as pawtrona.com).
 - 2026-12-07, Casey: the first version connects Claude and ChatGPT together, to try both.
+- 2026-12-07, Casey: the relay is acceptable. The privacy promise changes to the wording under "Privacy wording": phone notes are encrypted, held until the Mac picks them up, then deleted. Protecting user privacy stays the main promise.
 
 ## Open questions
 
-- Is the relay acceptable, given the current privacy promise?
 
 ## Sources
 
