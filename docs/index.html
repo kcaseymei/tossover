@@ -54,8 +54,16 @@ h1 em { font-style: normal; color: var(--accent); }
 .btn small { display: block; font-weight: 500; font-size: 12px; opacity: .8; margin-top: 2px; }
 .cta { align-items: center; }
 .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
-.first-run { max-width: 560px; margin: 16px auto 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--muted); font-size: 14px; text-align: left; }
-.first-run b { color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 16px; font-size: 13px; }
+.chips > * { border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; color: var(--muted); background: var(--panel); text-decoration: none; }
+.chips .warn { color: var(--accent); border-color: var(--accent); }
+.chips .warn:hover { background: var(--sel); }
+.values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 34px; }
+.values div { border-top: 2px solid var(--accent); padding-top: 10px; }
+.values b { display: block; font-size: 16px; margin-bottom: 4px; }
+.values p { margin: 0; color: var(--muted); font-size: 15px; }
+.again { text-align: center; padding-top: 54px; }
+.again h2 { margin-bottom: 18px; }
 .faq details { border-top: 1px solid var(--line); padding: 14px 0; }
 .faq details:last-child { border-bottom: 1px solid var(--line); }
 .faq summary { cursor: pointer; font-weight: 600; font-size: 17px; }
@@ -170,7 +178,7 @@ td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--lin
 th { color: var(--muted); font-weight: 600; font-size: 13px; }
 footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align: center; }
 [data-lang="zh"] .en, [data-lang="en"] .zh { display: none !important; }
-@media (max-width: 760px) { .grid, .two, .steps, .ways { grid-template-columns: 1fr; } .hero { padding-top: 24px; } }
+@media (max-width: 760px) { .values { grid-template-columns: 1fr 1fr; } .grid, .two, .steps, .ways { grid-template-columns: 1fr; } .hero { padding-top: 24px; } }
 @media (prefers-reduced-motion: reduce) { .wave i, .caret { animation: none; } }
 </style>
 </head>
@@ -190,17 +198,20 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
   <div class="hero">
     <h1><span class="en">Box it. <em>Take the text</em>,<br>or toss it to your agent.</span><span class="zh">框一下，<em>拿走文字</em>，<br>或丢给你的 AI agent。</span></h1>
     <p class="lede">
-      <span class="en">A macOS menu-bar app with two shortcuts. Box anything on your screen: copy its text, or hand the text, a screenshot, the source link and your note to an AI agent in one paste.</span>
-      <span class="zh">一个 macOS 菜单栏小工具，两个快捷键。框选屏幕上的任何内容：只拿走文字，或者把文字、截图、来源链接和你的批注一次交给 AI agent。</span>
+      <span class="en">A macOS menu-bar app that turns anything you box on screen into text, or into a note for your AI agent.</span>
+      <span class="zh">一个 macOS 菜单栏小工具，把屏幕上框住的内容变成文字，或变成交给 AI agent 的材料。</span>
     </p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/kcaseymei/tossover/releases/download/v0.3.1/TossOver-0.3.1.zip"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span><small>v0.3.1 · 0.5 MB · macOS 13+</small></a>
+      <!-- The download buttons (here and after the FAQ) get their link and version from RELEASE in the script at the bottom. -->
+      <a class="btn primary dl" href="https://github.com/kcaseymei/tossover/releases/latest"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span><small class="dl-info">macOS 13+</small></a>
       <a class="btn second" href="https://github.com/kcaseymei/tossover"><span class="en">View source</span><span class="zh">查看源码</span></a>
     </div>
-    <div class="fine"><span class="en">Free and open source · everything stays on your Mac</span><span class="zh">免费开源 · 内容只留在你的 Mac 上</span></div>
-    <div class="first-run">
-      <span class="en"><b>First launch:</b> macOS says “TossOver” Not Opened, because the app is not notarized. Click <b>Done</b>, not Move to Trash. Then open System Settings → Privacy &amp; Security and click <b>Open Anyway</b>. You do this once.</span>
-      <span class="zh"><b>第一次打开：</b>macOS 会提示“TossOver”未打开，因为应用没有经过苹果公证。点<b>完成</b>，不要点“移到废纸篓”。再到“系统设置 → 隐私与安全性”点<b>仍要打开</b>，只需要一次。</span>
+    <div class="chips">
+      <span><span class="en">Free</span><span class="zh">免费</span></span>
+      <span><span class="en">MIT open source</span><span class="zh">MIT 开源</span></span>
+      <span><span class="en">Runs on this Mac</span><span class="zh">只在本机运行</span></span>
+      <span>macOS 13+</span>
+      <a href="#install" class="warn"><span class="en">Not notarized: first-launch steps ↓</span><span class="zh">未经苹果公证：首次打开步骤 ↓</span></a>
     </div>
   </div>
 
@@ -254,9 +265,16 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     <div class="steps">
       <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌘⇧1, drag over the passage.</span><span class="zh">按 ⌘⇧1，拖过那段内容。</span></div>
       <div class="step" data-step="2"><b><span class="n">2</span><span class="en">Add a note</span><span class="zh">加一句批注</span></b><span class="en">Type or dictate into the card. Or skip it.</span><span class="zh">在卡片里打字或语音输入，也可以不写。</span></div>
-      <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Paste</span><span class="zh">粘贴</span></b><span class="en">The clipboard already holds the hand-off.</span><span class="zh">剪贴板里已经备好交接内容。</span></div>
+      <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Hand it over</span><span class="zh">交出去</span></b><span class="en">Paste the tray line, or let the agent fetch it through MCP.</span><span class="zh">粘贴剪贴板里那一行，或让 agent 通过 MCP 自己来取。</span></div>
     </div>
     <div class="note-small"><span class="en">Animated illustration of the real flow.</span><span class="zh">动画示意，流程与真实使用一致。</span></div>
+  </div>
+
+  <div class="values">
+    <div><b><span class="en">Free</span><span class="zh">免费</span></b><p><span class="en">No account, no paid tier, no trial.</span><span class="zh">不用注册，没有付费版，也没有试用期。</span></p></div>
+    <div><b><span class="en">Open source</span><span class="zh">开源</span></b><p><span class="en">MIT license; read or build the code on GitHub.</span><span class="zh">MIT 许可证，代码在 GitHub 上，可以自己读、自己编译。</span></p></div>
+    <div><b><span class="en">Stays on this Mac</span><span class="zh">只留在本机</span></b><p><span class="en">Text is read on your Mac, and the app makes no network connection.</span><span class="zh">文字在本机识别，应用不联网。</span></p></div>
+    <div><b><span class="en">Two shortcuts</span><span class="zh">两个快捷键</span></b><p><span class="en">⌘⇧2 copies the text; ⌘⇧1 makes a note for your agent.</span><span class="zh">⌘⇧2 复制文字，⌘⇧1 带批注交给 agent。</span></p></div>
   </div>
 
   <section>
@@ -345,18 +363,18 @@ Note: use this as the opening quote
 ## 我的要求</pre>
   </section>
 
-  <section>
+  <section id="install">
     <h2><span class="en">Install</span><span class="zh">安装</span></h2>
     <p class="sub"><span class="en">macOS 13 or later, Apple silicon or Intel.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。</span></p>
     <div class="two">
       <ol class="install en">
-        <li><a href="https://github.com/kcaseymei/tossover/releases/download/v0.3.1/TossOver-0.3.1.zip">Download the zip</a>, unzip, move TossOver into Applications and open it.</li>
+        <li><a class="dl" href="https://github.com/kcaseymei/tossover/releases/latest">Download the zip</a>, unzip, move TossOver into Applications and open it.</li>
         <li>macOS blocks the first launch because the app is not notarized. Click <b>Done</b> (not Move to Trash), then go to System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</li>
         <li>Allow Screen Recording when TossOver asks, then start it again.</li>
         <li>Press ⌘⇧1 and box something.</li>
       </ol>
       <ol class="install zh">
-        <li><a href="https://github.com/kcaseymei/tossover/releases/download/v0.3.1/TossOver-0.3.1.zip">下载 zip</a>，解压，把 TossOver 拖进“应用程序”并打开。</li>
+        <li><a class="dl" href="https://github.com/kcaseymei/tossover/releases/latest">下载 zip</a>，解压，把 TossOver 拖进“应用程序”并打开。</li>
         <li>第一次会被 macOS 拦住，因为应用没有经过苹果公证。点<b>完成</b>（不要点“移到废纸篓”），再到“系统设置 → 隐私与安全性”点<b>仍要打开</b>。</li>
         <li>按提示允许屏幕录制，然后重新启动 TossOver。</li>
         <li>按 ⌘⇧1，框一段内容试试。</li>
@@ -380,6 +398,11 @@ Note: use this as the opening quote
     <details><summary><span class="en">How does it reach my agent?</span><span class="zh">怎么交给 agent？</span></summary><p><span class="en">Two ways. After each capture the clipboard holds one line with the tray’s path, so you paste it into Claude Code, Codex, Cursor or any agent that can read files. Or add the built-in MCP server, and the agent fetches the latest tray by itself.</span><span class="zh">两种方式。每次框选后，剪贴板里是一行带收集盘路径的话，粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。也可以接上自带的 MCP 服务，让 agent 自己来取最新的一盘。</span></p></details>
   </section>
 
+  <section class="again">
+    <h2><span class="en">Try it</span><span class="zh">试试看</span></h2>
+    <div class="cta"><a class="btn primary dl" href="https://github.com/kcaseymei/tossover/releases/latest"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span><small class="dl-info">macOS 13+</small></a></div>
+  </section>
+
   <footer>
     <span class="en">TossOver is free and open source under the MIT license.</span><span class="zh">TossOver 免费开源，采用 MIT 许可证。</span>
     · <a href="https://github.com/kcaseymei/tossover">GitHub</a>
@@ -389,6 +412,12 @@ Note: use this as the opening quote
 <script>
 (function () {
   var body = document.body, screen = document.getElementById('screen');
+  // Bump these for a new release: every download link and button label on the page follows.
+  var RELEASE = { version: '0.3.1', size: '0.5 MB' };
+  document.querySelectorAll('a.dl').forEach(function (a) {
+    a.href = 'https://github.com/kcaseymei/tossover/releases/download/v' + RELEASE.version + '/TossOver-' + RELEASE.version + '.zip';
+  });
+  document.querySelectorAll('.dl-info').forEach(function (e) { e.textContent = 'v' + RELEASE.version + ' · ' + RELEASE.size + ' · macOS 13+'; });
   var T = {
     en: { first: 'What you read shapes what you can ask. The hard part is not…', ph: 'Note: type or dictate; Return to close',
           note: 'use this as the opening quote',
