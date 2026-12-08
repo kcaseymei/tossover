@@ -45,13 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.image = Self.menuBarIcon()
         statusItem.button?.imagePosition = .imageLeft
         buildMenu()
-        Hotkeys.shared.onPress = { [weak self] action in
-            switch action {
-            case .copyText: self?.grab()
-            case .addToTray: self?.grabToBasket()
-            case .newTray: self?.grabToNewTray()
-            }
-        }
+        Hotkeys.shared.onPress = { [weak self] action in self?.capture(action) }
         Hotkeys.shared.registerAll()
         shortcutsWindow.onChange = { [weak self] in self?.buildMenu(); self?.trayWindow.reload() }
         card.onChange = { [weak self] in self?.trayWindow.reload() }
@@ -79,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let wantsLogin = UserDefaults.standard.object(forKey: "wantsLogin") as? Bool ?? true
         if !demo && wantsLogin && SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
         refreshLoginItem()
-        dot.onCapture = { [weak self] in self?.grabToBasket() }
+        dot.onCapture = { [weak self] action in self?.capture(action) }
         dot.onOpenTray = { [weak self] in self?.openBasket() }
         dot.onHide = { [weak self] in self?.toggleDot() }
         if !demo || ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "dot" { dot.update() }
@@ -344,6 +338,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         card.close(returnFocus: false)
         trayWindow.flush()
+    }
+
+    func capture(_ action: HotkeyAction) {
+        switch action {
+        case .copyText: grab()
+        case .addToTray: grabToBasket()
+        case .newTray: grabToNewTray()
+        }
     }
 
     @objc func grabToNewTray() { captureToTray(newTray: true) }

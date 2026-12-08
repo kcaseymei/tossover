@@ -5,7 +5,7 @@ import AppKit
 
 final class FloatingDot: NSObject {
     static let size: CGFloat = 34
-    var onCapture: (() -> Void)?
+    var onCapture: ((HotkeyAction) -> Void)?
     var onOpenTray: (() -> Void)?
     var onHide: (() -> Void)?
 
@@ -98,7 +98,7 @@ final class FloatingDot: NSObject {
 
         let hit = DotHitView(frame: bg.bounds)
         hit.dot = self
-        hit.toolTip = L("TossOver：点一下框选，拖动可以挪位置", "TossOver: click to capture, drag to move")
+        hit.toolTip = L("TossOver：点一下选择框选方式，拖动可以挪位置", "TossOver: click to choose how to capture, drag to move")
         bg.addSubview(hit)
         p.contentView = bg
         panel = p
@@ -110,15 +110,30 @@ final class FloatingDot: NSObject {
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
             item.target = self
         }
-        add(L("框选", "Capture") + "  " + Hotkeys.shared.display(.addToTray), #selector(capture))
+        // The three capture modes, Hand to AI first. A mode with no shortcut shows its label alone.
+        for (action, title) in [(HotkeyAction.addToTray, L("框选交给 AI", "Capture for AI")),
+                                (.copyText, L("框选复制文字", "Capture and copy text")),
+                                (.newTray, L("框选放进新的一盘", "Capture into a new tray"))] {
+            let key = Hotkeys.shared.display(action)
+            let item = menu.addItem(withTitle: key.isEmpty ? title : title + "  " + key, action: #selector(capture(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = action.rawValue
+        }
         add(L("当前托盘", "Current tray"), #selector(openTray))
         menu.addItem(.separator())
         add(L("隐藏悬浮按钮", "Hide floating button"), #selector(hideDot))
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.height + 4), in: view)
+        // Open beside the dot, on the side facing the middle of the screen, so the dot never covers it.
+        let frame = view.window?.frame ?? .zero
+        let screen = view.window?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+        let x = frame.midX > screen.midX ? -menu.size.width - 6 : view.bounds.width + 6
+        menu.popUp(positioning: nil, at: NSPoint(x: x, y: view.bounds.height), in: view)
     }
 
     // Run after the menu has closed, so screencapture starts with the screen clear.
-    @objc private func capture() { DispatchQueue.main.async { self.onCapture?() } }
+    @objc private func capture(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Int, let action = HotkeyAction(rawValue: raw) else { return }
+        DispatchQueue.main.async { self.onCapture?(action) }
+    }
     @objc private func openTray() { DispatchQueue.main.async { self.onOpenTray?() } }
     @objc private func hideDot() { DispatchQueue.main.async { self.onHide?() } }
 }
