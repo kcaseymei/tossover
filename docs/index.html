@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TossOver — box it, toss it to your AI agent</title>
+<meta name="description" content="A macOS menu-bar app: box anything on screen and hand its text, screenshot, source link and your note to an AI agent in one paste.">
+<style>
+:root {
+  --bg: #faf8f4; --panel: #ffffff; --ink: #1d1b18; --muted: #6b665e; --line: #e4dfd6;
+  --accent: #d9622b; --accent-ink: #ffffff; --soft: #f3eee6; --code: #f6f2ea; --sel: rgba(217,98,43,.14);
+  --screen: #e9e4da; --win: #ffffff; --term: #1f1d1a; --term-ink: #ece7dd; --shadow: 0 18px 50px rgba(40,30,15,.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #171614; --panel: #201e1b; --ink: #f0ebe2; --muted: #a39c90; --line: #35312b;
+    --accent: #f08a52; --accent-ink: #1a1512; --soft: #24211d; --code: #26231f; --sel: rgba(240,138,82,.2);
+    --screen: #0f0e0d; --win: #24221f; --term: #0b0a09; --term-ink: #e6e0d5; --shadow: 0 18px 50px rgba(0,0,0,.5); }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+header.top { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
+.brand svg { width: 22px; height: 22px; color: var(--accent); }
+.top nav { display: flex; gap: 8px; align-items: center; }
+.ghost { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px; cursor: pointer; text-decoration: none; }
+.ghost:hover { color: var(--ink); border-color: var(--muted); }
+
+.hero { padding: 44px 0 26px; text-align: center; }
+h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 18px; font-weight: 750; }
+h1 em { font-style: normal; color: var(--accent); }
+.lede { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 660px; margin: 0 auto 26px; }
+.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn { display: inline-block; padding: 12px 22px; border-radius: 12px; font-weight: 600; text-decoration: none; font-size: 16px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.second { border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+.fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
+
+/* ---------- demo ---------- */
+.demo { margin: 34px auto 10px; }
+.screen { position: relative; aspect-ratio: 16 / 9.4; background: var(--screen); border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; font-size: clamp(9px, 1.45vw, 15px); }
+.menubar { position: absolute; inset: 0 0 auto 0; height: 5.2%; background: rgba(127,120,105,.16); display: flex; align-items: center; justify-content: flex-end; padding: 0 2%; gap: 1.4em; color: var(--muted); font-size: .8em; }
+.menubar svg { width: 1.25em; height: 1.25em; color: var(--ink); transition: color .3s, transform .3s; }
+.screen.s-card .menubar svg, .screen.s-note .menubar svg { color: var(--accent); transform: scale(1.15); }
+.win { position: absolute; left: 6%; top: 11%; width: 64%; height: 80%; background: var(--win); border-radius: .9em; border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.08); overflow: hidden; transition: opacity .5s, transform .5s; }
+.winbar { height: 2.4em; display: flex; align-items: center; gap: .45em; padding: 0 .9em; border-bottom: 1px solid var(--line); }
+.dot { width: .7em; height: .7em; border-radius: 50%; background: var(--line); }
+.url { margin-left: .8em; flex: 1; background: var(--soft); border-radius: .5em; padding: .15em .8em; color: var(--muted); font-size: .8em; white-space: nowrap; overflow: hidden; }
+.article { padding: 1.5em 2em; }
+.article h3 { margin: 0 0 .7em; font-size: 1.35em; letter-spacing: -.01em; }
+.article p { margin: 0 0 .9em; color: var(--muted); line-height: 1.55; }
+.article p.target { color: var(--ink); position: relative; }
+.bar { height: .7em; border-radius: .35em; background: var(--soft); margin: 0 0 .6em; }
+.selbox { position: absolute; border: 2px dashed var(--accent); background: var(--sel); border-radius: .3em; opacity: 0; pointer-events: none; }
+.cursor { position: absolute; width: 1.3em; height: 1.3em; left: 20%; top: 30%; opacity: 0; z-index: 5; transition: left .7s cubic-bezier(.4,.1,.2,1), top .7s cubic-bezier(.4,.1,.2,1), opacity .3s; }
+.cursor::before, .cursor::after { content: ""; position: absolute; background: var(--ink); }
+.cursor::before { left: 50%; top: 0; width: 1.5px; height: 100%; }
+.cursor::after { top: 50%; left: 0; height: 1.5px; width: 100%; }
+.keys { position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%) scale(.9); display: flex; gap: .4em; opacity: 0; transition: opacity .25s, transform .25s; z-index: 6; }
+.keys kbd { font: 600 1.5em -apple-system, sans-serif; background: var(--ink); color: var(--bg); border-radius: .35em; padding: .25em .55em; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.screen.s-keys .keys { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+
+.card { position: absolute; right: 2.5%; bottom: 4%; width: 37%; background: var(--panel); border: 1px solid var(--line); border-radius: .9em; box-shadow: 0 12px 34px rgba(0,0,0,.22); padding: .8em 1em 1em; opacity: 0; transform: translateY(1.2em); transition: opacity .35s, transform .35s; z-index: 7; }
+.screen.s-card .card, .screen.s-note .card { opacity: 1; transform: none; }
+.card .hd { display: flex; justify-content: space-between; color: var(--muted); font-size: .72em; margin-bottom: .35em; }
+.card .hd span:last-child { background: var(--soft); border-radius: 1em; padding: 0 .7em; }
+.card .first { font-weight: 600; font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: .55em; }
+.card .note { border: 2px solid var(--accent); border-radius: .5em; padding: .4em .6em; font-size: .85em; min-height: 2.3em; display: flex; align-items: center; gap: .5em; }
+.card .note .ph { color: var(--muted); }
+.wave { display: none; gap: .16em; align-items: center; height: 1em; }
+.wave i { width: .18em; background: var(--accent); border-radius: .1em; height: 30%; animation: wave .7s ease-in-out infinite; }
+.wave i:nth-child(2) { animation-delay: .1s } .wave i:nth-child(3) { animation-delay: .2s } .wave i:nth-child(4) { animation-delay: .3s }
+@keyframes wave { 50% { height: 100%; } }
+.screen.s-speak .wave { display: flex; }
+.caret { display: inline-block; width: 1.5px; height: 1.1em; background: var(--accent); vertical-align: -.15em; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+.term { position: absolute; left: 6%; top: 11%; width: 88%; height: 80%; background: var(--term); color: var(--term-ink); border-radius: .9em; box-shadow: 0 12px 34px rgba(0,0,0,.3); padding: 1.3em 1.6em; font: .92em/1.6 "SF Mono", ui-monospace, Menlo, monospace; opacity: 0; transform: translateY(1.5em) scale(.98); transition: opacity .45s, transform .45s; z-index: 8; overflow: hidden; }
+.screen.s-agent .term { opacity: 1; transform: none; }
+.screen.s-agent .win { opacity: .0; transform: scale(.97); }
+.term .who { color: #8f887b; font-size: .8em; margin-bottom: .2em; }
+.term .you { background: rgba(255,255,255,.07); border-radius: .5em; padding: .5em .8em; margin-bottom: 1em; min-height: 2.6em; overflow-wrap: anywhere; }
+.term .ag div { opacity: 0; transform: translateY(.3em); transition: opacity .35s, transform .35s; margin-bottom: .25em; }
+.term .ag div.on { opacity: 1; transform: none; }
+.term .ok { color: #8fd19e; } .term .hl { color: #f0a877; }
+.pastekey { position: absolute; right: 4%; top: 6%; opacity: 0; transition: opacity .25s; }
+.pastekey kbd { font: 600 1.1em -apple-system, sans-serif; background: var(--term-ink); color: var(--term); border-radius: .3em; padding: .2em .5em; margin-left: .25em; }
+.screen.s-paste .pastekey { opacity: 1; }
+
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 0; }
+.step { text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--panel); color: var(--muted); font-size: 15px; transition: border-color .3s, color .3s; }
+.step b { display: block; color: var(--ink); font-size: 16px; }
+.step.on { border-color: var(--accent); color: var(--ink); }
+.step .n { color: var(--accent); font-weight: 700; margin-right: 6px; }
+.note-small { text-align: center; color: var(--muted); font-size: 13px; margin-top: 10px; }
+
+/* ---------- sections ---------- */
+section { padding: 54px 0 0; }
+h2 { font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.02em; margin: 0 0 8px; }
+.sub { color: var(--muted); margin: 0 0 24px; max-width: 700px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.feat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.feat h3 { margin: 0 0 6px; font-size: 17px; }
+.feat p { margin: 0; color: var(--muted); font-size: 15px; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 14px; padding: 18px; overflow-x: auto; font: 13.5px/1.6 "SF Mono", ui-monospace, Menlo, monospace; margin: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+ol.install { padding-left: 22px; margin: 0; }
+ol.install li { margin-bottom: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 13px; }
+footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align: center; }
+[data-lang="zh"] .en, [data-lang="en"] .zh { display: none !important; }
+@media (max-width: 760px) { .grid, .two, .steps { grid-template-columns: 1fr; } .hero { padding-top: 24px; } }
+@media (prefers-reduced-motion: reduce) { .wave i, .caret { animation: none; } }
+</style>
+</head>
+<body data-lang="en">
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M21.5 2.5 2.8 9.6l7 3.1 3.1 7 8.6-17.2Z"/><path d="m9.8 12.7 4.4-4.4"/></svg>
+      TossOver
+    </div>
+    <nav>
+      <button class="ghost" id="lang" type="button">中文</button>
+      <a class="ghost" href="https://github.com/kcaseymei/tossover">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <h1><span class="en">Box it. <em>Toss it over</em><br>to your AI agent.</span><span class="zh">框一下，<em>丢给</em><br>你的 AI agent。</span></h1>
+    <p class="lede">
+      <span class="en">A macOS menu-bar app. Box anything on your screen and hand over its text, a screenshot, the source link and your note — in one paste.</span>
+      <span class="zh">一个 macOS 菜单栏小工具。框选屏幕上的任何内容，文字、截图、来源链接和你的批注，一次粘贴全部交出去。</span>
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/kcaseymei/tossover/releases"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span></a>
+      <a class="btn second" href="https://github.com/kcaseymei/tossover"><span class="en">View source</span><span class="zh">查看源码</span></a>
+    </div>
+    <div class="fine"><span class="en">Free and open source · macOS 13+ · everything stays on your Mac</span><span class="zh">免费开源 · macOS 13 及以上 · 内容只留在你的 Mac 上</span></div>
+  </div>
+
+  <div class="demo" aria-label="Animated demo">
+    <div class="screen" id="screen">
+      <div class="menubar"><span>12:30</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M21.5 2.5 2.8 9.6l7 3.1 3.1 7 8.6-17.2Z"/><path d="m9.8 12.7 4.4-4.4"/></svg>
+      </div>
+      <div class="win">
+        <div class="winbar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">example.com/essays/attention</div></div>
+        <div class="article">
+          <h3><span class="en">Where attention goes</span><span class="zh">注意力去了哪里</span></h3>
+          <div class="bar" style="width:92%"></div><div class="bar" style="width:78%"></div>
+          <p class="target" id="target"><span class="en">What you read shapes what you can ask. The hard part is not finding a passage — it is carrying it, with its context, to where the thinking happens.</span><span class="zh">你读到什么，决定了你能问出什么。难的不是找到那段话，而是把它连同上下文，带到真正思考的地方去。</span></p>
+          <div class="bar" style="width:88%"></div><div class="bar" style="width:95%"></div><div class="bar" style="width:60%"></div>
+          <div class="bar" style="width:90%"></div><div class="bar" style="width:72%"></div>
+        </div>
+      </div>
+      <div class="selbox" id="sel"></div>
+      <div class="cursor" id="cursor"></div>
+      <div class="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>1</kbd></div>
+      <div class="card">
+        <div class="hd"><span><span class="en">New tray · item 1 · Where attention goes</span><span class="zh">新开一盘 · 材料 1 · 注意力去了哪里</span></span><span><span class="en">Done</span><span class="zh">收起</span></span></div>
+        <div class="first" id="first"></div>
+        <div class="note"><span class="wave"><i></i><i></i><i></i><i></i></span><span id="note"></span></div>
+      </div>
+      <div class="term">
+        <div class="pastekey"><kbd>⌘</kbd><kbd>V</kbd></div>
+        <div class="who"><span class="en">You → Claude Code</span><span class="zh">你 → Claude Code</span></div>
+        <div class="you"><span id="paste"></span><span class="caret"></span></div>
+        <div class="who"><span class="en">Agent</span><span class="zh">Agent</span></div>
+        <div class="ag" id="agent"></div>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌘⇧1, drag over the passage.</span><span class="zh">按 ⌘⇧1，拖过那段内容。</span></div>
+      <div class="step" data-step="2"><b><span class="n">2</span><span class="en">Add a note</span><span class="zh">加一句批注</span></b><span class="en">Type or dictate into the card. Or skip it.</span><span class="zh">在卡片里打字或语音输入，也可以不写。</span></div>
+      <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Paste</span><span class="zh">粘贴</span></b><span class="en">The clipboard already holds the hand-off.</span><span class="zh">剪贴板里已经备好交接内容。</span></div>
+    </div>
+    <div class="note-small"><span class="en">Animated illustration of the real flow.</span><span class="zh">动画示意，流程与真实使用一致。</span></div>
+  </div>
+
+  <section>
+    <h2><span class="en">What the agent gets</span><span class="zh">agent 拿到的是什么</span></h2>
+    <p class="sub"><span class="en">Not a bare screenshot. Each capture carries where it came from and what you want with it.</span><span class="zh">不是一张孤零零的截图。每段材料都带着出处，以及你想拿它做什么。</span></p>
+    <div class="grid">
+      <div class="feat"><h3><span class="en">Text, read on your Mac</span><span class="zh">文字，本机识别</span></h3><p><span class="en">Apple Vision reads the text in many languages. Wrapped lines are joined, lists are kept.</span><span class="zh">用 Apple Vision 识别多种语言的文字，换行自动接好，列表保留。</span></p></div>
+      <div class="feat"><h3><span class="en">The source, with a way back</span><span class="zh">来源，还能跳回去</span></h3><p><span class="en">App, window title, page URL and a link that jumps to the exact passage — or the local file path.</span><span class="zh">应用、窗口标题、网页地址，以及一个能跳回原文那一段的链接，或本地文件路径。</span></p></div>
+      <div class="feat"><h3><span class="en">Your note</span><span class="zh">你的批注</span></h3><p><span class="en">The card takes the keyboard, so typing or any dictation tool just works. It leaves on its own.</span><span class="zh">卡片自动拿到键盘，打字或任何语音输入工具都能直接用，用完自己消失。</span></p></div>
+      <div class="feat"><h3><span class="en">One tray, many captures</span><span class="zh">一盘装多段</span></h3><p><span class="en">Captures collect in one tray. A new tray starts by itself after a hand-off or a 30-minute pause.</span><span class="zh">多次截取放进同一盘。交出去之后，或停了 30 分钟，会自动开新的一盘。</span></p></div>
+      <div class="feat"><h3><span class="en">Agents can fetch it</span><span class="zh">agent 可以自己来取</span></h3><p><span class="en">A bundled MCP server lets Claude Code and others read the latest tray — no paste at all.</span><span class="zh">自带 MCP 服务，Claude Code 等可以直接读取最新一盘，连粘贴都不用。</span></p></div>
+      <div class="feat"><h3><span class="en">Private by design</span><span class="zh">不外传</span></h3><p><span class="en">Plain markdown files and PNGs in a folder on your Mac. TossOver sends nothing anywhere.</span><span class="zh">就是你 Mac 上一个文件夹里的 markdown 和 PNG。TossOver 不向任何地方发送数据。</span></p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="en">A tray is a markdown file</span><span class="zh">一盘就是一个 markdown 文件</span></h2>
+    <p class="sub"><span class="en">Readable by you, by any agent, and by whatever comes next.</span><span class="zh">你能读，任何 agent 能读，以后换什么工具也能读。</span></p>
+<pre class="en"># 2026-12-07 · Where attention goes
+
+## Item 1 · Google Chrome · Where attention goes
+Source: https://example.com/essays/attention
+Jump to passage: https://example.com/essays/attention#:~:text=What%20you%20read%20shapes,where%20the%20thinking%20happens
+Screenshot: ~/TossOver/trays/2026-12-07 · Where attention goes/1.png
+
+&gt; What you read shapes what you can ask. The hard part is not finding a
+&gt; passage — it is carrying it, with its context, to where the thinking happens.
+
+Note: use this as the opening quote
+
+## My request</pre>
+<pre class="zh"># 2026-12-07 · 注意力去了哪里
+
+## 材料 1 · Google Chrome · 注意力去了哪里
+来源：https://example.com/essays/attention
+跳到原文：https://example.com/essays/attention#:~:text=你读到什么,真正思考的地方去
+截图：~/TossOver/trays/2026-12-07 · 注意力去了哪里/1.png
+
+&gt; 你读到什么，决定了你能问出什么。难的不是找到那段话，
+&gt; 而是把它连同上下文，带到真正思考的地方去。
+
+批注：用这句做开头引语
+
+## 我的要求</pre>
+  </section>
+
+  <section>
+    <h2><span class="en">Install</span><span class="zh">安装</span></h2>
+    <p class="sub"><span class="en">macOS 13 or later, Apple silicon or Intel.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。</span></p>
+    <div class="two">
+      <ol class="install en">
+        <li>Download the zip from <a href="https://github.com/kcaseymei/tossover/releases">Releases</a>, unzip, move TossOver into Applications and open it.</li>
+        <li>macOS blocks the first launch because the app is not notarized. Go to System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</li>
+        <li>Allow Screen Recording when TossOver asks, then start it again.</li>
+        <li>Press ⌘⇧1 and box something.</li>
+      </ol>
+      <ol class="install zh">
+        <li>在 <a href="https://github.com/kcaseymei/tossover/releases">Releases</a> 下载 zip，解压，把 TossOver 拖进“应用程序”并打开。</li>
+        <li>第一次会被 macOS 拦住，因为应用没有经过苹果公证。到“系统设置 → 隐私与安全性”点<b>仍要打开</b>。</li>
+        <li>按提示允许屏幕录制，然后重新启动 TossOver。</li>
+        <li>按 ⌘⇧1，框一段内容试试。</li>
+      </ol>
+      <table>
+        <tr><th><span class="en">Shortcut</span><span class="zh">快捷键</span></th><th><span class="en">What it does</span><span class="zh">作用</span></th></tr>
+        <tr><td>⌘⇧1</td><td><span class="en">Box → add to the tray, with a note card</span><span class="zh">框选 → 放进收集盘，弹出批注卡片</span></td></tr>
+        <tr><td>⌘⇧2</td><td><span class="en">Box → copy only the text</span><span class="zh">框选 → 只复制文字</span></td></tr>
+        <tr><td>⌘⇧N</td><td><span class="en">Box → start a new tray</span><span class="zh">框选 → 新开一盘</span></td></tr>
+        <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All three can be changed in the menu.</span><span class="zh">三个都可以在菜单里改。</span></td></tr>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <span class="en">TossOver is free and open source under the MIT license.</span><span class="zh">TossOver 免费开源，采用 MIT 许可证。</span>
+    · <a href="https://github.com/kcaseymei/tossover">GitHub</a>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var body = document.body, screen = document.getElementById('screen');
+  var T = {
+    en: { first: 'What you read shapes what you can ask. The hard part is not…', ph: 'Note: type or dictate; Return to close',
+          note: 'use this as the opening quote',
+          paste: 'Please read this tray, and look at each item’s screenshot too: ~/TossOver/trays/2026-12-07 · Where attention goes/tray.md',
+          agent: ['<span class="ok">✓</span> Read tray.md — 1 item, 1 screenshot', 'Source: <span class="hl">example.com/essays/attention</span>', 'Your note: “use this as the opening quote”', 'Here is a draft opening built around that passage…'],
+          btn: '中文' },
+    zh: { first: '你读到什么，决定了你能问出什么。难的不是找到那段话…', ph: '批注：直接打字或用语音输入；回车收起',
+          note: '用这句做开头引语',
+          paste: '请读这个材料盘，里面每段材料的截图路径也一并看一下：~/TossOver/trays/2026-12-07 · 注意力去了哪里/tray.md',
+          agent: ['<span class="ok">✓</span> 已读 tray.md：1 段材料，1 张截图', '来源：<span class="hl">example.com/essays/attention</span>', '你的批注：“用这句做开头引语”', '下面是围绕这段话写的开头草稿…'],
+          btn: 'English' }
+  };
+  var lang = (navigator.language || 'en').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+  try { lang = localStorage.getItem('lang') || lang; } catch (e) {}
+  var timers = [], run = 0;
+  var $ = function (id) { return document.getElementById(id); };
+  function later(ms, fn) { var r = run; timers.push(setTimeout(function () { if (r === run) fn(); }, ms)); }
+  function state() { screen.className = 'screen ' + Array.prototype.slice.call(arguments).join(' '); }
+  function step(n) { document.querySelectorAll('.step').forEach(function (s) { s.classList.toggle('on', +s.dataset.step === n); }); }
+  function type(el, text, speed, done) {
+    var i = 0, r = run;
+    (function tick() { if (r !== run) return; el.textContent = text.slice(0, i); if (i++ < text.length) setTimeout(tick, speed); else if (done) done(); })();
+  }
+  function rectOf(el) {
+    var a = el.getBoundingClientRect(), s = screen.getBoundingClientRect();
+    return { l: (a.left - s.left) / s.width * 100, t: (a.top - s.top) / s.height * 100, w: a.width / s.width * 100, h: a.height / s.height * 100 };
+  }
+  function play() {
+    run++; timers.forEach(clearTimeout); timers = [];
+    var t = T[lang], sel = $('sel'), cur = $('cursor');
+    $('first').textContent = t.first;
+    $('note').innerHTML = '<span class="ph">' + t.ph + '</span>';
+    $('paste').textContent = ''; $('agent').innerHTML = '';
+    sel.style.transition = 'none'; sel.style.opacity = 0; cur.style.opacity = 0;
+    state(); step(1);
+    var r = rectOf($('target')), pad = 1;
+    // 1. shortcut, then drag a box over the passage
+    later(600, function () { state('s-keys'); });
+    later(1500, function () {
+      state();
+      cur.style.transition = 'none'; cur.style.left = (r.l - pad - 1) + '%'; cur.style.top = (r.t - pad - 1.5) + '%'; cur.style.opacity = 1;
+      sel.style.left = (r.l - pad) + '%'; sel.style.top = (r.t - pad) + '%'; sel.style.width = '0%'; sel.style.height = '0%'; sel.style.opacity = 1;
+    });
+    later(1750, function () {
+      var d = 'cubic-bezier(.4,.1,.2,1)';
+      cur.style.transition = 'left 1s ' + d + ', top 1s ' + d;
+      sel.style.transition = 'width 1s ' + d + ', height 1s ' + d + ', opacity .3s';
+      cur.style.left = (r.l + r.w + pad - 1) + '%'; cur.style.top = (r.t + r.h + pad - 1.5) + '%';
+      sel.style.width = (r.w + 2 * pad) + '%'; sel.style.height = (r.h + 2 * pad) + '%';
+    });
+    // 2. the card, a dictated note
+    later(3100, function () { cur.style.opacity = 0; sel.style.opacity = 0; state('s-card'); step(2); });
+    later(4100, function () { state('s-card', 's-speak'); $('note').textContent = ''; });
+    later(5600, function () { state('s-card'); type($('note'), t.note, 28); });
+    // 3. paste into the agent
+    later(7600, function () { state('s-agent', 's-paste'); step(3); });
+    later(8300, function () { $('paste').textContent = t.paste; });
+    later(9000, function () { state('s-agent'); });
+    t.agent.forEach(function (line, i) {
+      later(9300 + i * 650, function () {
+        var d = document.createElement('div'); d.innerHTML = line; $('agent').appendChild(d);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add('on'); }); });
+      });
+    });
+    later(14500, play);
+  }
+  function setLang(l) {
+    lang = l; body.dataset.lang = l; document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+    $('lang').textContent = T[l].btn;
+    try { localStorage.setItem('lang', l); } catch (e) {}
+    play();
+  }
+  $('lang').addEventListener('click', function () { setLang(lang === 'zh' ? 'en' : 'zh'); });
+  setLang(lang);
+})();
+</script>
+</body>
+</html>
