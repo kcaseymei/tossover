@@ -14,7 +14,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "get_tray",
-        "description": "Get one TossOver tray: its markdown (quoted source text, source app/URL/file, the user's notes on the 批注： / Note: lines, and the user's request under the last heading, ## 我的要求 / ## My request) plus the absolute paths of the screenshots. Read the screenshot files when the text alone is not enough. Without a name it returns the latest tray. By default the tray is marked as fetched, so the user's next capture starts a new tray.",
+        "description": "Get one TossOver tray: its markdown (quoted source text, source app/URL/file, the user's notes on the 批注： / Note: lines, and the user's request under the last heading, ## 我的要求 / ## My request) plus the absolute paths of the screenshots. Read the screenshot files when the text alone is not enough; captures marked '⚠ 这段以截图为准' / '⚠ Read the screenshot for this one' (charts, formulas, diagrams, hard-to-read text) are listed at the top, and for those the screenshot is the source, not the text. Without a name it returns the latest tray. By default the tray is marked as fetched, so the user's next capture starts a new tray.",
         "inputSchema": [
             "type": "object",
             "properties": [
@@ -73,6 +73,11 @@ func call(_ name: String, _ args: [String: Any]) -> (String, Bool) {
         let shots = t.screenshots
         var out = "Tray: \(t.meta.title)\nFile: \(t.file.path)\n"
         out += shots.isEmpty ? "Screenshots: none\n" : "Screenshots (read these files to see the originals):\n" + shots.map { "- " + $0 }.joined(separator: "\n") + "\n"
+        let pictures = TrayStore.imageFirstCaptures(text)
+        if !pictures.isEmpty {
+            out += "Read the screenshot instead of trusting the text for these captures (charts, formulas, diagrams or text that was hard to read):\n"
+                + pictures.map { "- capture \($0.n): \($0.shot)" }.joined(separator: "\n") + "\n"
+        }
         out += mark ? "Marked as fetched: the user's next capture starts a new tray.\n" : "Not marked as fetched (peek only).\n"
         return (out + "\n---\n\n" + text, false)
     case "search_trays":
@@ -119,7 +124,7 @@ while let line = readLine(strippingNewline: true) {
         reply([
             "protocolVersion": params["protocolVersion"] as? String ?? "2024-11-05",
             "capabilities": ["tools": [String: Any]()],
-            "serverInfo": ["name": "tossover", "version": "0.4.0"],
+            "serverInfo": ["name": "tossover", "version": "0.4.1"],
         ])
     case "ping":
         reply([:])

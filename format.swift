@@ -9,6 +9,42 @@ struct OCRLine {
     var confidence: Float
 }
 
+/// How much of a capture the recognized text covers, to tell prose from a chart, formula or diagram.
+/// Measured on real captures (2026-12-07): text pages cover 0.13–0.66 of the box; charts,
+/// diagrams and table images 0.01–0.03 with labels scattered over it. Vision rates Chinese prose
+/// only 0.44–0.75, so confidence alone flags only text it could barely read.
+struct OCRStats {
+    var lines = 0
+    var chars = 0
+    var coverage = 0.0     // summed line boxes / whole box
+    var confidence = 0.0   // average per character
+
+    static let sparseCoverage = 0.08
+    static let lowConfidence = 0.35
+
+    init(lines: Int, chars: Int, coverage: Double, confidence: Double) {
+        self.lines = lines; self.chars = chars; self.coverage = coverage; self.confidence = confidence
+    }
+
+    init(_ ocr: [OCRLine]) {
+        var weighted = 0.0
+        for l in ocr {
+            lines += 1
+            chars += l.text.count
+            coverage += Double(l.box.width * l.box.height)
+            weighted += Double(l.confidence) * Double(l.text.count)
+        }
+        confidence = chars > 0 ? weighted / Double(chars) : 0
+    }
+
+    /// The agent should look at the screenshot rather than trust the text.
+    var imageFirst: Bool {
+        chars == 0                                              // a formula, a photo, a picture of text Vision missed
+            || (lines >= 3 && coverage < Self.sparseCoverage)   // labels scattered over a chart, diagram or table image
+            || confidence < Self.lowConfidence                  // text Vision could barely read
+    }
+}
+
 enum Formatter {
     static let bulletRegex = try! NSRegularExpression(pattern: #"^\s*(?:[•·●○◦▪■▫◆◇►▸‣⁃。]|[-*+o](?=\s))\s*"#)
     static let numberRegex = try! NSRegularExpression(pattern: #"^\s*(?:\d{1,2}|[一二三四五六七八九十]{1,2})[.、．)）]\s*"#)

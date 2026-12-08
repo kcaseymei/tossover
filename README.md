@@ -20,6 +20,7 @@ Just need the words? **⌘⇧2** copies the text of any box, with no tray and no
 
 - **⌘⇧1 — add to the tray.** Box an area. TossOver reads the text on your Mac (Apple Vision, many languages), saves the screenshot and records where it came from: app, window title, browser URL, a link that jumps back to the passage, or the local file path.
 - **A card for your note.** A small card appears bottom-right with the first recognized line. Its note field already has the keyboard, so you can type or use any dictation tool (macOS Dictation, [Handy](https://github.com/cjpais/Handy), …). Leave it alone and it closes after 6 seconds; the keyboard goes back to the app you were reading. **Copy just this text** on the card puts this capture's text on the clipboard instead of the hand-off line; the capture stays in the tray.
+- **Charts and formulas are flagged.** When a box holds little text spread over a large area (a chart, diagram, table image), no text at all (a formula), or text Vision could barely read, the capture gets a "⚠ Read the screenshot for this one" line, and `get_tray` lists it, so the agent looks at the picture instead of trusting the text.
 - **The clipboard is ready.** After every capture the clipboard holds one line that asks the agent to read the tray file — or the full text, if you switch that on in the menu.
 - **One tray, started for you.** Captures collect in the current tray. A new tray starts when an agent fetched the current one, after 30 minutes without a capture, or when you press **⌘⇧N**. Trays are named after the first source and are never deleted automatically.
 - **One-click connect.** *Connect to an agent…* in the menu links Claude Code, Codex or Cursor, so the agent fetches your trays and searches old ones itself.
@@ -48,7 +49,7 @@ Requires macOS 13 or later, on an Apple silicon or Intel Mac.
 
 **Download**
 
-1. Download `TossOver-0.4.0.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
+1. Download `TossOver-0.4.1.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
 2. Move `TossOver.app` into your Applications folder and open it.
 3. macOS blocks it the first time, because the app is not notarized by Apple. Click **Done** (not Move to Trash), then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (On macOS 14 and earlier you can also right-click the app and choose Open.)
 4. TossOver explains the Screen Recording permission. Turn it on, then start TossOver again. Look for the paper-plane icon in the menu bar.

@@ -186,5 +186,36 @@ try? "{\"mcpServers\":{\"tossover\":{\"type\":\"stdio\",\"command\":\"\(server)\
 check(AgentConnect.link(.claudeCode, server: server) == .connected, "claude code: an existing user entry reads as connected")
 check(AgentConnect.plan(.claudeCode, connect: true, server: server).summary.contains("mcp remove --scope user tossover"), "claude code: replacing says it removes the old entry first")
 
+// Image-first captures (E). Fixture numbers measured with Vision on real captures and generated images.
+let fixtures: [(String, OCRStats, Bool)] = [
+    ("english prose",              OCRStats(lines: 5,  chars: 387, coverage: 0.30, confidence: 1.00), false),
+    ("chinese chat text",          OCRStats(lines: 10, chars: 279, coverage: 0.39, confidence: 0.44), false),
+    ("chinese, short box",         OCRStats(lines: 2,  chars: 69,  coverage: 0.49, confidence: 0.72), false),
+    ("web form with buttons",      OCRStats(lines: 16, chars: 461, coverage: 0.13, confidence: 1.00), false),
+    ("one line in a loose box",    OCRStats(lines: 1,  chars: 8,   coverage: 0.03, confidence: 1.00), false),
+    ("bar chart with axis labels", OCRStats(lines: 9,  chars: 45,  coverage: 0.03, confidence: 0.99), true),
+    ("line chart with legend",     OCRStats(lines: 14, chars: 69,  coverage: 0.03, confidence: 0.96), true),
+    ("box-and-arrow diagram",      OCRStats(lines: 4,  chars: 19,  coverage: 0.01, confidence: 1.00), true),
+    ("table image",                OCRStats(lines: 9,  chars: 28,  coverage: 0.02, confidence: 1.00), true),
+    ("formula",                    OCRStats(lines: 0,  chars: 0,   coverage: 0,    confidence: 0),    true),
+    ("blurry text",                OCRStats(lines: 6,  chars: 120, coverage: 0.30, confidence: 0.30), true),
+]
+for (what, stats, expected) in fixtures { check(stats.imageFirst == expected, "image-first: \(what) -> \(expected)") }
+let ocr = [OCRLine(text: "abcd", box: CGRect(x: 0, y: 0, width: 0.5, height: 0.1), confidence: 1), OCRLine(text: "ef", box: CGRect(x: 0, y: 0.5, width: 0.2, height: 0.1), confidence: 0.4)]
+let st2 = OCRStats(ocr)
+check(st2.lines == 2 && st2.chars == 6 && abs(st2.coverage - 0.07) < 0.0001 && abs(st2.confidence - 0.8) < 0.0001, "stats from OCR lines")
+
+var chart = a; chart.text = "Jan Feb Mar"; chart.imageFirst = true
+var prose = a; prose.text = "Plain prose."
+let ft = Tray(first: prose, now: t0); ft.add(prose, now: t0); ft.add(chart, now: t0)
+check(ft.text.contains("截图：\(ft.dir.appendingPathComponent("2.png").path)\n⚠ 这段以截图为准\n\n> Jan Feb Mar"), "flag line under the screenshot link")
+check(TrayStore.imageFirstCaptures(ft.text).map { $0.n } == [2] && TrayStore.imageFirstCaptures(ft.text).first?.shot.hasSuffix("/2.png") == true, "flagged captures found with their screenshots")
+check(ft.modify(1) { $0.imageFirst = true } && TrayStore.imageFirstCaptures(ft.text).map { $0.n } == [1, 2], "flag added after recognition")
+Lang.forced = "en"
+var ce = chart; ce.windowTitle = "Chart page"
+let fe = Tray(first: ce, now: t0); fe.add(ce, now: t0)
+check(fe.text.contains("\n⚠ Read the screenshot for this one\n") && TrayStore.imageFirstCaptures(fe.text).map { $0.n } == [1], "english flag line")
+Lang.forced = "zh"
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -30,6 +30,7 @@ struct Capture {
     var shot = ""        // absolute path of the screenshot
     var text = ""
     var note = ""
+    var imageFirst = false   // a chart, formula or diagram: the screenshot carries it, not the text
 }
 
 struct TrayMeta: Codable {
@@ -125,6 +126,7 @@ enum TrayStore {
         if let j = c.jumpLink { lines.append(L("跳到原文：", "Jump to passage: ") + j) }
         if let f = c.filePath { lines.append(L("文件：", "File: ") + f) }
         lines.append(L("截图：", "Screenshot: ") + c.shot)
+        if c.imageFirst { lines.append(L(TrayStore.imageFirstMarks[0], TrayStore.imageFirstMarks[1])) }
         lines.append("")
         if c.text.isEmpty {
             lines.append(L("> （没认出文字，请看截图）", "> (No text recognized; see the screenshot)"))
@@ -134,6 +136,25 @@ enum TrayStore {
         lines.append("")
         lines.append((L("批注：", "Note: ") + c.note.trimmingCharacters(in: .whitespacesAndNewlines)).trimmingCharacters(in: .whitespaces))
         return lines.joined(separator: "\n")
+    }
+
+    static let imageFirstMarks = ["⚠ 这段以截图为准", "⚠ Read the screenshot for this one"]
+
+    /// Captures marked image-first in a tray's markdown, with their screenshot paths.
+    static func imageFirstCaptures(_ text: String) -> [(n: Int, shot: String)] {
+        var out: [(Int, String)] = []
+        var n = 0, shot = ""
+        for line in text.components(separatedBy: "\n") {
+            if line.hasPrefix("## ") {
+                n = line.range(of: "^## (?:材料|Item) (\\d+) · ", options: .regularExpression).flatMap { Int(line[$0].filter(\.isNumber)) } ?? 0
+                shot = ""
+            } else if line.hasPrefix("截图：") || line.hasPrefix("Screenshot: ") {
+                shot = String(line.drop(while: { $0 != "：" && $0 != ":" }).dropFirst()).trimmingCharacters(in: .whitespaces)
+            } else if n > 0 && imageFirstMarks.contains(line.trimmingCharacters(in: .whitespaces)) {
+                out.append((n, shot))
+            }
+        }
+        return out
     }
 
     static func emptyDoc(title: String) -> String { "# \(title)\n\n\(askHeading)\n" }

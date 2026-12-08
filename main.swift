@@ -356,9 +356,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 source.app = win?.owner ?? ""; source.windowTitle = win?.title ?? ""
                 guard let (t, n) = self.addToTray(text: CaptureCard.pendingText, image: URL(fileURLWithPath: path), source: source) else { return }
                 DispatchQueue.global(qos: .userInitiated).async {
-                    let text = Self.recognize(cg)
+                    let (text, stats) = Self.recognize(cg)
                     DispatchQueue.main.async {
-                        t.modify(n) { $0.text = text }
+                        t.modify(n) { $0.text = text; $0.imageFirst = stats.imageFirst }
                         self.card.textArrived(n, in: t)
                         self.trayWindow.reload()
                         DispatchQueue.main.async {   // after the text is on screen: this lookup can take a moment
@@ -408,13 +408,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             defer { try? FileManager.default.removeItem(atPath: path); DispatchQueue.main.async { self?.busy = false } }
             guard let image = NSImage(contentsOfFile: path),
                   let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
-            let text = Self.recognize(cg)
+            let text = Self.recognize(cg).text
             DispatchQueue.main.async { self?.finish(text) }
         }
         try? task.run()
     }
 
-    static func recognize(_ image: CGImage) -> String {
+    static func recognize(_ image: CGImage) -> (text: String, stats: OCRStats) {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
@@ -425,7 +425,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let c = obs.topCandidates(1).first else { return nil }
             return OCRLine(text: c.string, box: obs.boundingBox, confidence: c.confidence)
         }
-        return Formatter.format(lines, aspect: CGFloat(image.width) / CGFloat(max(image.height, 1)))
+        return (Formatter.format(lines, aspect: CGFloat(image.width) / CGFloat(max(image.height, 1))), OCRStats(lines))
     }
 
     func finish(_ text: String) {
