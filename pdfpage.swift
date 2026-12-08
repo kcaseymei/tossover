@@ -52,27 +52,36 @@ enum PDFPageFinder {
 
     // MARK: the PDF's text, cached for repeated captures from the same file
 
-    private static var cache: [(key: String, pages: [String])] = []
+    private static var cache: [(key: String, pages: [String], labels: [String?])] = []
     private static let lock = NSLock()
 
     /// Normalized text of each page. Empty strings for pages without a text layer (scans).
-    static func pageTexts(_ path: String) -> [String]? {
+    static func pageTexts(_ path: String) -> [String]? { document(path)?.pages }
+
+    /// Each page's text, and its printed label where that differs from its position
+    /// ("iii" or "1" on the 4th sheet of a book; nil when the label is just "4" or missing).
+    static func document(_ path: String) -> (pages: [String], labels: [String?])? {
         let attrs = try? FileManager.default.attributesOfItem(atPath: path)
         let stamp = "\(path)|\((attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)|\(attrs?[.size] ?? 0)"
         lock.lock()
-        if let hit = cache.first(where: { $0.key == stamp }) { lock.unlock(); return hit.pages }
+        if let hit = cache.first(where: { $0.key == stamp }) { lock.unlock(); return (hit.pages, hit.labels) }
         lock.unlock()
         guard let doc = PDFDocument(url: URL(fileURLWithPath: path)), !doc.isLocked else { return nil }
-        var pages: [String] = []
+        var pages: [String] = [], labels: [String?] = []
         for i in 0..<doc.pageCount {
-            autoreleasepool { pages.append(String(normalize(doc.page(at: i)?.string ?? ""))) }
+            autoreleasepool {
+                let p = doc.page(at: i)
+                pages.append(String(normalize(p?.string ?? "")))
+                let label = p?.label?.trimmingCharacters(in: .whitespaces) ?? ""
+                labels.append(label.isEmpty || label == String(i + 1) ? nil : label)
+            }
         }
         lock.lock()
         cache.removeAll { $0.key.hasPrefix(path + "|") }
-        cache.append((stamp, pages))
+        cache.append((stamp, pages, labels))
         if cache.count > 3 { cache.removeFirst() }   // a few documents, not all of them (RAM)
         lock.unlock()
-        return pages
+        return (pages, labels)
     }
 
     /// PDFKit is not thread-safe: every search runs here, one at a time.
@@ -80,9 +89,13 @@ enum PDFPageFinder {
 
     /// The page of `path` that `text` (recognized from a capture) came from, or nil.
     /// Reads the file: call it on `queue` (tests call it directly, on one thread).
-    static func page(in path: String, text: String) -> Int? {
-        guard path.lowercased().hasSuffix(".pdf"), let pages = pageTexts(path) else { return nil }
-        return bestPage(probes: probes(normalize(text)), pages: pages)?.page
+    static func page(in path: String, text: String) -> Int? { locate(in: path, text: text)?.page }
+
+    /// The page, and its printed label when that differs from the page's position.
+    static func locate(in path: String, text: String) -> (page: Int, label: String?)? {
+        guard path.lowercased().hasSuffix(".pdf"), let doc = document(path),
+              let m = bestPage(probes: probes(normalize(text)), pages: doc.pages) else { return nil }
+        return (m.page, doc.labels[m.page - 1])
     }
 
     /// A local PDF behind a browser URL ("file:///…/a%20b.pdf#page=3" → "/…/a b.pdf"). Remote PDFs: nil.

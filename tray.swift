@@ -28,13 +28,14 @@ struct Capture {
     var jumpLink: String?
     var filePath: String?
     var pdfPage: Int?    // page of a PDF the text was found on (pdfpage.swift); nil = not found or not a PDF
+    var pdfLabel: String?   // the page number printed on that page, when it differs from pdfPage
     var shot = ""        // absolute path of the screenshot
     var text = ""
     var note = ""
     var imageFirst = false   // a chart, formula or diagram: the screenshot carries it, not the text
 }
 
-struct PDFLink: Equatable { var path: String; var page: Int }
+struct PDFLink: Equatable { var path: String; var page: Int; var label: String? = nil }
 
 struct TrayMeta: Codable {
     var title = ""             // the "# " heading
@@ -127,7 +128,7 @@ enum TrayStore {
         var head = "## \(L("材料", "Item")) \(c.n) · \(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app)"
         if !c.windowTitle.isEmpty { head += " · \(c.windowTitle)" }
         var lines = [head]
-        let page = c.pdfPage.map(TrayStore.pageSuffix) ?? ""
+        let page = c.pdfPage.map { TrayStore.pageSuffix($0, label: c.pdfLabel) } ?? ""
         if let u = c.url { lines.append(L("来源：", "Source: ") + u + (c.filePath == nil ? page : "")) }
         if let j = c.jumpLink { lines.append(L("跳到原文：", "Jump to passage: ") + j) }
         if let f = c.filePath { lines.append(L("文件：", "File: ") + f + page) }
@@ -144,19 +145,36 @@ enum TrayStore {
         return lines.joined(separator: "\n")
     }
 
-    /// " 第 12 页" / ", page 12", after a PDF's path or URL.
-    static func pageSuffix(_ n: Int) -> String { L(" 第 \(n) 页", ", page \(n)") }
+    /// " 第 12 页" / ", page 12", after a PDF's path or URL. With a different printed number:
+    /// " 第 15 页（书上印的第 1 页）" / ", page 15 (printed page 1)".
+    static func pageSuffix(_ n: Int, label: String? = nil) -> String {
+        guard let l = label, !l.isEmpty, l != String(n) else { return L(" 第 \(n) 页", ", page \(n)") }
+        return L(" 第 \(n) 页（书上印的第 \(l) 页）", ", page \(n) (printed page \(l))")
+    }
+    /// Matches that suffix at the end of a line; group 1/3 = page, group 2/4 = printed label.
+    static let pageSuffixPattern = " 第 (\\d+) 页(?:（书上印的第 (.+?) 页）)?$|, page (\\d+)(?: \\(printed page (.+?)\\))?$"
 
-    /// A "文件：/…/a.pdf 第 12 页" / "File: /…/a.pdf, page 12" line (any language), for the tray window's link.
+    /// A "文件：/…/a.pdf 第 12 页" / "File: /…/a.pdf, page 12" line (any language, maybe with the printed
+    /// page after it), for the tray window's link.
     static func pdfLink(in line: String) -> PDFLink? {
         for prefix in ["文件：", "File: "] where line.hasPrefix(prefix) {
             let rest = String(line.dropFirst(prefix.count))
-            guard let r = rest.range(of: "(?: 第 (\\d+) 页|, page (\\d+))$", options: .regularExpression) else { return nil }
-            let path = String(rest[..<r.lowerBound])
-            guard path.lowercased().hasSuffix(".pdf"), let n = Int(rest[r].filter(\.isNumber)) else { return nil }
-            return PDFLink(path: path, page: n)
+            guard let (at, page, label) = pageSuffix(in: rest) else { return nil }
+            let path = String(rest[..<at])
+            guard path.lowercased().hasSuffix(".pdf") else { return nil }
+            return PDFLink(path: path, page: page, label: label)
         }
         return nil
+    }
+
+    /// Where the page suffix starts in `s`, the page, and the printed label if any.
+    static func pageSuffix(in s: String) -> (String.Index, Int, String?)? {
+        guard let re = try? NSRegularExpression(pattern: pageSuffixPattern),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+              let whole = Range(m.range, in: s) else { return nil }
+        func group(_ i: Int) -> String? { Range(m.range(at: i), in: s).map { String(s[$0]) } }
+        guard let page = (group(1) ?? group(3)).flatMap(Int.init) else { return nil }
+        return (whole.lowerBound, page, group(2) ?? group(4))
     }
 
     static let imageFirstMarks = ["⚠ 这段以截图为准", "⚠ Read the screenshot for this one"]

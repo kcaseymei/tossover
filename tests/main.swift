@@ -331,5 +331,44 @@ check(TrayStore.pdfLink(in: "文件：/Users/x/报告.pdf 第 12 页") == PDFLin
 check(TrayStore.pdfLink(in: "File: /Users/x/My Report.pdf, page 3") == PDFLink(path: "/Users/x/My Report.pdf", page: 3), "tray window: English file line with a page")
 check(TrayStore.pdfLink(in: "文件：/Users/x/a.txt") == nil, "tray window: no page, no PDF link")
 
+// Printed page labels: roman front matter, then 1, 2, 3 (written by hand: PDFKit cannot set labels).
+func labelledPDF(_ texts: [String]) -> Data {
+    var objs = ["<< /Type /Catalog /Pages 2 0 R /PageLabels << /Nums [0 << /S /r >> 3 << /S /D >>] >> >>",
+                "<< /Type /Pages /Kids [\((0..<texts.count).map { "\(4 + $0 * 2) 0 R" }.joined(separator: " "))] /Count \(texts.count) >>",
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for t in texts {
+        let stream = "BT /F1 12 Tf 72 700 Td (\(t)) Tj ET"
+        objs.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents \(objs.count + 2) 0 R >>")
+        objs.append("<< /Length \(stream.utf8.count) >>\nstream\n\(stream)\nendstream")
+    }
+    var out = "%PDF-1.4\n", offsets: [Int] = []
+    for (i, o) in objs.enumerated() { offsets.append(out.utf8.count); out += "\(i + 1) 0 obj\n\(o)\nendobj\n" }
+    let xref = out.utf8.count
+    out += "xref\n0 \(objs.count + 1)\n0000000000 65535 f \n" + offsets.map { String(format: "%010d 00000 n \n", $0) }.joined()
+    out += "trailer\n<< /Size \(objs.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+    return out.data(using: .utf8)!
+}
+let bookURL = home.appendingPathComponent("book.pdf")
+let sheets = ["Foreword by the editors about why this collection of essays was put together in the first place",
+              "Table of contents listing every chapter title together with the page on which it begins",
+              "Acknowledgements to the many librarians and archivists who helped locate the original letters",
+              "Chapter one opens in a small harbour town where the fishing fleet has not returned for three days",
+              "Chapter two follows the lighthouse keeper as she climbs the stairs each evening to light the lamp",
+              "Chapter three ends with the boats appearing on the horizon just before dawn on the fourth day"]
+try? labelledPDF(sheets).write(to: bookURL)
+let fifth = PDFPageFinder.locate(in: bookURL.path, text: "Chapter two follows the lighthouse keeper as she climbs the stairs each evening")
+check(fifth?.page == 5 && fifth?.label == "2", "labelled PDF: 5th sheet, printed 2 (\(String(describing: fifth)))")
+check(PDFPageFinder.locate(in: bookURL.path, text: "Table of contents listing every chapter title together with the page")?.label == "ii", "front matter: roman label")
+check(PDFPageFinder.locate(in: pdf, text: "Northern office: spending rose by twelve percent, mostly on travel and new laptops")?.label == nil, "no labels: index only")
+var lc = pc; lc.pdfPage = 15; lc.pdfLabel = "1"
+check(TrayStore.render(lc).contains("\n文件：/Users/x/报告.pdf 第 15 页（书上印的第 1 页）\n"), "both numbers when the printed one differs (zh)")
+Lang.forced = "en"
+check(TrayStore.render(lc).contains("\nFile: /Users/x/报告.pdf, page 15 (printed page 1)\n"), "both numbers when the printed one differs (en)")
+Lang.forced = "zh"
+lc.pdfLabel = "15"
+check(TrayStore.render(lc).contains("\n文件：/Users/x/报告.pdf 第 15 页\n"), "same printed number: index only")
+check(TrayStore.pdfLink(in: "文件：/Users/x/报告.pdf 第 15 页（书上印的第 1 页）") == PDFLink(path: "/Users/x/报告.pdf", page: 15, label: "1"), "link from a line with both numbers (zh)")
+check(TrayStore.pdfLink(in: "File: /Users/x/My Book.pdf, page 2 (printed page ii)") == PDFLink(path: "/Users/x/My Book.pdf", page: 2, label: "ii"), "link from a line with both numbers (en)")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

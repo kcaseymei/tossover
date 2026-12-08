@@ -68,15 +68,15 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
                 if let pdf = TrayStore.pdfLink(in: line) {
                     var c = URLComponents(); c.scheme = "tossover-pdf"; c.host = "open"
                     c.queryItems = [URLQueryItem(name: "path", value: pdf.path), URLQueryItem(name: "page", value: "\(pdf.page)"),
-                                    URLQueryItem(name: "app", value: app)]
+                                    URLQueryItem(name: "app", value: app)] + (pdf.label.map { [URLQueryItem(name: "label", value: $0)] } ?? [])
                     target = c.url
                 } else if prefix.hasPrefix("文件") || prefix.hasPrefix("File") {
                     target = rest.hasPrefix("/") ? URL(fileURLWithPath: rest) : nil
                 } else {
                     // A URL, then maybe the page of a local PDF (" 第 12 页" / ", page 12"): link the URL at that page.
-                    let page = rest.range(of: "(?: 第 \\d+ 页|, page \\d+)$", options: .regularExpression)
-                    shown = page.map { String(rest[..<$0.lowerBound]) } ?? String(rest.prefix { $0 != " " })
-                    let n = page.flatMap { Int(rest[$0].filter(\.isNumber)) }
+                    let page = TrayStore.pageSuffix(in: rest)
+                    shown = page.map { String(rest[..<$0.0]) } ?? String(rest.prefix { $0 != " " })
+                    let n = page?.1
                     target = URL(string: n.map { PDFPageFinder.pageLink(shown, page: $0) } ?? shown).flatMap { $0.scheme == nil ? nil : $0 }
                 }
                 if let target {
@@ -93,7 +93,7 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
         if url.scheme == "tossover-pdf" {
             let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             func v(_ n: String) -> String? { q.first { $0.name == n }?.value }
-            if let path = v("path"), let page = v("page").flatMap(Int.init) { PDFOpener.open(path: path, page: page, app: v("app") ?? "") }
+            if let path = v("path"), let page = v("page").flatMap(Int.init) { PDFOpener.open(path: path, page: page, label: v("label"), app: v("app") ?? "") }
             return true
         }
         // A local PDF page link ("file:///…/a.pdf#page=12"): through the browser it came from.

@@ -482,11 +482,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                 // A local PDF: find the page in its text layer, off the main thread (pdfpage.swift).
                                 if let pdf = SourceFinder.pdfPath(d) {
                                     PDFPageFinder.queue.async {
-                                        guard let page = PDFPageFinder.page(in: pdf, text: text) else { return }
+                                        guard let (page, label) = PDFPageFinder.locate(in: pdf, text: text) else { return }
                                         DispatchQueue.main.async {
                                             t.modify(n) { c in
                                                 guard c.filePath == pdf || c.url.flatMap(PDFPageFinder.localPath(fromURL:)) == pdf else { return }
-                                                c.pdfPage = page
+                                                c.pdfPage = page; c.pdfLabel = label
                                                 if c.filePath == nil, let u = c.url { c.jumpLink = PDFPageFinder.pageLink(u, page: page) }
                                             }
                                             self.trayWindow.reload()

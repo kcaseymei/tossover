@@ -6,7 +6,7 @@ import AppKit
 import ApplicationServices
 
 enum PDFOpener {
-    static func open(path: String, page: Int, app: String) {
+    static func open(path: String, page: Int, label: String? = nil, app: String) {
         let file = URL(fileURLWithPath: path)
         if SourceFinder.chromeLike.contains(app) || app == "Safari" {
             openInBrowser(PDFPageFinder.pageLink(file.absoluteString, page: page), app: app)
@@ -17,7 +17,7 @@ enum PDFOpener {
         config.activates = true
         let done: (NSRunningApplication?, Error?) -> Void = { running, _ in
             guard let running, running.bundleIdentifier == "com.apple.Preview" else { return }
-            DispatchQueue.main.async { goToPage(page, pid: running.processIdentifier, path: path, tries: 20) }
+            DispatchQueue.main.async { goToPage(label ?? String(page), pid: running.processIdentifier, path: path, tries: 20) }
         }
         if app == "Preview", let preview {
             NSWorkspace.shared.open([file], withApplicationAt: preview, configuration: config, completionHandler: done)
@@ -47,23 +47,25 @@ enum PDFOpener {
          "Vivaldi": "com.vivaldi.Vivaldi"][app]
     }
 
-    /// Waits until Preview shows the file, then Go → Go to Page…, types the number and confirms.
-    static func goToPage(_ page: Int, pid: pid_t, path: String, tries: Int) {
+    /// Waits until Preview shows the file, then Go → Go to Page…, types the page and confirms.
+    /// Preview's field reads a PDF's printed page labels first ("2" is the sheet labelled 2, even
+    /// when that is the 5th sheet), so a labelled page is typed as its label.
+    static func goToPage(_ typed: String, pid: pid_t, path: String, tries: Int) {
         guard AXIsProcessTrusted(), tries > 0 else { return }
         let app = AXUIElementCreateApplication(pid)
         guard focusedDocument(app) == path, let item = menuItem(app, key: "G", modifiers: 2) else {   // 2 = ⌥ (⌘ implied)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { goToPage(page, pid: pid, path: path, tries: tries - 1) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { goToPage(typed, pid: pid, path: path, tries: tries - 1) }
             return
         }
         var before: CFTypeRef?   // a field focused before the press (a search field) is not the sheet's
         AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &before)
         AXUIElementPerformAction(item, kAXPressAction as CFString)
-        typeWhenSheetIsUp(page, app: app, pid: pid, path: path, before: before, tries: 20)
+        typeWhenSheetIsUp(typed, app: app, pid: pid, path: path, before: before, tries: 20)
     }
 
     /// The sheet's number field takes typed keys (setting its value through Accessibility is ignored).
     /// Typed only once that field has the keyboard focus, or the keys would go to the document.
-    static func typeWhenSheetIsUp(_ page: Int, app: AXUIElement, pid: pid_t, path: String, before: CFTypeRef?, tries: Int) {
+    static func typeWhenSheetIsUp(_ typed: String, app: AXUIElement, pid: pid_t, path: String, before: CFTypeRef?, tries: Int) {
         guard tries > 0 else { return }
         var f: CFTypeRef?, role: CFTypeRef?
         if AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &f) == .success, let f,
@@ -73,7 +75,7 @@ enum PDFOpener {
         let isNew = before == nil || f == nil || !CFEqual(f!, before!)
         guard (role as? String) == kAXTextFieldRole, isNew else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                typeWhenSheetIsUp(page, app: app, pid: pid, path: path, before: before, tries: tries - 1)
+                typeWhenSheetIsUp(typed, app: app, pid: pid, path: path, before: before, tries: tries - 1)
             }
             return
         }
@@ -86,7 +88,7 @@ enum PDFOpener {
             }
         }
         key(0, "a", flags: .maskCommand)                       // select what the field holds
-        for d in String(page) { key(0, String(d)) }
+        for ch in typed { key(0, String(ch)) }
         key(36)                                                // Return confirms
     }
 
