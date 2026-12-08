@@ -274,5 +274,62 @@ let oldText = (try? String(contentsOf: old.file, encoding: .utf8)) ?? ""
 check(oldText.contains("截图：（截图已清理，移到了废纸篓）") && !oldText.contains("/1.png"), "cleared screenshot noted in the markdown")
 check(FileManager.default.fileExists(atPath: fresh.dir.appendingPathComponent("1.png").path), "fresh tray keeps its screenshot")
 
+// PDF page numbers (D): the recognized text is searched in the PDF's own text, locally.
+func makePDF(_ pages: [String?], at url: URL) {
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
+    for text in pages {
+        ctx.beginPDFPage(nil)
+        if let text {   // nil: a scanned page, a picture without a text layer
+            let attr = NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 11)])
+            let frame = CTFramesetterCreateFrame(CTFramesetterCreateWithAttributedString(attr), CFRange(location: 0, length: 0),
+                                                 CGPath(rect: box.insetBy(dx: 60, dy: 60), transform: nil), nil)
+            CTFrameDraw(frame, ctx)
+        } else {
+            ctx.setFillColor(gray: 0.5, alpha: 1); ctx.fill(CGRect(x: 60, y: 60, width: 400, height: 600))
+        }
+        ctx.endPDFPage()
+    }
+    ctx.closePDF()
+}
+let shared = "The committee reviewed the quarterly figures and agreed that the regional offices would report their spending in the same format from next year, so that the numbers can be compared directly. "
+let page3 = shared + "Northern office: spending rose by twelve percent, mostly on travel and new laptops for the field staff."
+let page4 = shared + "Southern office: spending fell by four percent after the warehouse lease was renegotiated in March."
+let pdfURL = home.appendingPathComponent("report.pdf")
+try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+makePDF(["Annual Report 2026",
+         "Introduction. This report explains how the budget was planned, which teams received extra funding, and why the hiring freeze ended in October. It also lists the open questions for the board.",
+         page3, page4,
+         "第五章 预算执行情况。各部门在第三季度按照新的报销流程提交了单据，财务部门据此核对了差旅和设备采购的支出，并在月底汇总上报董事会。",
+         nil], at: pdfURL)
+let pdf = pdfURL.path
+// OCR differs from the text layer: line breaks, a hyphenated word, curly quotes, double spaces.
+check(PDFPageFinder.page(in: pdf, text: "Introduction. This report explains how the bud-\nget was planned, which teams received  extra funding, and why the hiring ’freeze’ ended") == 2, "page found despite OCR differences")
+check(PDFPageFinder.page(in: pdf, text: "Northern office: spending rose by twelve percent, mostly on travel and new laptops") == 3, "near-identical pages: the differing sentence decides (3)")
+check(PDFPageFinder.page(in: pdf, text: "would report their spending in the same format from next year, so that the numbers can be compared directly. Southern office: spending fell") == 4, "near-identical pages: the differing sentence decides (4)")
+check(PDFPageFinder.page(in: pdf, text: "The committee reviewed the quarterly figures and agreed that the regional offices would report their spending") == nil, "text both near-identical pages share: no page, never a guess")
+check(PDFPageFinder.page(in: pdf, text: "各部门在第三季度按照新的报销流程提交了单据，财务部门据此核对了差旅和设备采购的支出") == 5, "Chinese page")
+check(PDFPageFinder.page(in: pdf, text: "Annual Report 2026") == nil, "too little text (the cover): no page")
+check(PDFPageFinder.page(in: pdf, text: "Completely different words that appear nowhere in this document at all, about gardening and the weather.") == nil, "text not in the PDF: no page")
+let scanURL = home.appendingPathComponent("scan.pdf")
+makePDF([nil, nil], at: scanURL)
+check(PDFPageFinder.page(in: scanURL.path, text: "Introduction. This report explains how the budget was planned, which teams received extra funding") == nil, "scanned PDF (no text layer): no page")
+check(PDFPageFinder.bestPage(probes: ["confidentialdra"], pages: ["", "xxconfidentialdraxx"]) == nil, "one repeated banner piece: no page")
+check(PDFPageFinder.bestPage(probes: ["aaaaaaaaaaaaaa", "bbbbbbbbbbbbbb", "cccccccccccccc"], pages: ["", "aaaaaaaaaaaaaa"]) == nil, "a single matching piece is not enough")
+check(PDFPageFinder.page(in: home.appendingPathComponent("missing.pdf").path, text: page3) == nil, "missing file: no page")
+check(PDFPageFinder.localPath(fromURL: "file:///Users/x/My%20Report.pdf#page=3") == "/Users/x/My Report.pdf", "Chrome file:// URL to a local path")
+check(PDFPageFinder.localPath(fromURL: "https://example.com/a.pdf") == nil, "remote PDF: nothing downloaded, no path")
+check(PDFPageFinder.pageLink("file:///Users/x/a.pdf#page=3", page: 12) == "file:///Users/x/a.pdf#page=12", "page link replaces an old fragment")
+var pc = Capture()
+pc.app = "Preview"; pc.windowTitle = "report.pdf"; pc.filePath = "/Users/x/报告.pdf"; pc.pdfPage = 12; pc.shot = "/s/1.png"; pc.text = "x"
+check(TrayStore.render(pc).contains("\n文件：/Users/x/报告.pdf 第 12 页\n"), "file line names the page (zh)")
+Lang.forced = "en"
+check(TrayStore.render(pc).contains("\nFile: /Users/x/报告.pdf, page 12\n"), "file line names the page (en)")
+Lang.forced = "zh"
+check(TrayStore.source("## 材料 1 · Preview · report.pdf", ["文件：/Users/x/报告.pdf 第 12 页"]) == "/Users/x/报告.pdf 第 12 页", "search_trays source shows the page")
+check(TrayStore.pdfLink(in: "文件：/Users/x/报告.pdf 第 12 页") == PDFLink(path: "/Users/x/报告.pdf", page: 12), "tray window: file line with a page")
+check(TrayStore.pdfLink(in: "File: /Users/x/My Report.pdf, page 3") == PDFLink(path: "/Users/x/My Report.pdf", page: 3), "tray window: English file line with a page")
+check(TrayStore.pdfLink(in: "文件：/Users/x/a.txt") == nil, "tray window: no page, no PDF link")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

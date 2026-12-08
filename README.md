@@ -108,6 +108,7 @@ The server only reads `~/TossOver/trays` (and the older `~/TossOver/baskets`); i
 - The interface is in Chinese or English, following your system language; change it in Settings → General.
 - The three shortcuts can be changed or switched off in Settings → Shortcuts. They are global: while TossOver runs, other apps do not receive the same combination (by default ⌘⇧N: new folder in Finder, incognito window in Chrome).
 - Jump links (`#:~:text=`) work in Chrome, Edge, Safari and other browsers that support text fragments.
+- A capture from a PDF (in Preview, or a local PDF open in the browser) records its page, e.g. `File: /…/report.pdf, page 12`. The page is found by searching the recognized text in the PDF's own text, on your Mac. Scanned PDFs, very short captures and text that appears on two near-identical pages get no page rather than a guess. Clicking the line in the tray window opens the PDF at that page. PDFs on the web keep their URL only; nothing is downloaded.
 - OCR cannot read keyboard symbols such as ⌘ and may miss a list number; the screenshot is always there for the agent to check.
 
 ## Development

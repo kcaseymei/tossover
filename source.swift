@@ -28,7 +28,8 @@ enum SourceFinder {
         src.windowTitle = win.title
         if chromeLike.contains(win.owner) || win.owner == "Safari" {
             src.url = browserURL(app: win.owner, windowTitle: win.title)
-            if let u = src.url { src.jumpLink = jumpLink(u, text: text) }
+            // PDF viewers ignore text-fragment links; a local PDF gets "#page=N" later (pdfPage(for:)).
+            if let u = src.url, !PDFPageFinder.isPDF(url: u) { src.jumpLink = jumpLink(u, text: text) }
         } else {
             src.filePath = documentPath(pid: win.pid, windowTitle: win.title)
         }
@@ -85,7 +86,7 @@ enum SourceFinder {
         }
         var err: NSDictionary?
         guard let out = NSAppleScript(source: script)?.executeAndReturnError(&err).stringValue,
-              out.hasPrefix("http") else { return nil }
+              out.hasPrefix("http") || out.hasPrefix("file://") else { return nil }   // file://: a local PDF
         return out
     }
 
@@ -152,6 +153,12 @@ enum SourceFinder {
     static func isLongEnough(_ s: String) -> Bool { isChinese(s) ? s.count >= 4 : s.split(separator: " ").count >= 3 }
     static func head(_ s: String) -> String { isChinese(s) ? String(s.prefix(10)) : s.split(separator: " ").prefix(5).joined(separator: " ") }
     static func tail(_ s: String) -> String { isChinese(s) ? String(s.suffix(10)) : s.split(separator: " ").suffix(5).joined(separator: " ") }
+
+    /// The local PDF behind a capture (Preview's document, or a file:// PDF open in a browser), if any.
+    static func pdfPath(_ src: CaptureSource) -> String? {
+        if let f = src.filePath, f.lowercased().hasSuffix(".pdf") { return f }
+        return src.url.flatMap(PDFPageFinder.localPath(fromURL:))
+    }
 
     /// File path of the document shown in that window (Preview, Word, VS Code …).
     /// Needs Accessibility permission; returns nil quietly without it.

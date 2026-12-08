@@ -27,11 +27,14 @@ struct Capture {
     var url: String?
     var jumpLink: String?
     var filePath: String?
+    var pdfPage: Int?    // page of a PDF the text was found on (pdfpage.swift); nil = not found or not a PDF
     var shot = ""        // absolute path of the screenshot
     var text = ""
     var note = ""
     var imageFirst = false   // a chart, formula or diagram: the screenshot carries it, not the text
 }
+
+struct PDFLink: Equatable { var path: String; var page: Int }
 
 struct TrayMeta: Codable {
     var title = ""             // the "# " heading
@@ -124,9 +127,10 @@ enum TrayStore {
         var head = "## \(L("材料", "Item")) \(c.n) · \(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app)"
         if !c.windowTitle.isEmpty { head += " · \(c.windowTitle)" }
         var lines = [head]
-        if let u = c.url { lines.append(L("来源：", "Source: ") + u) }
+        let page = c.pdfPage.map(TrayStore.pageSuffix) ?? ""
+        if let u = c.url { lines.append(L("来源：", "Source: ") + u + (c.filePath == nil ? page : "")) }
         if let j = c.jumpLink { lines.append(L("跳到原文：", "Jump to passage: ") + j) }
-        if let f = c.filePath { lines.append(L("文件：", "File: ") + f) }
+        if let f = c.filePath { lines.append(L("文件：", "File: ") + f + page) }
         if !c.shot.isEmpty { lines.append(L("截图：", "Screenshot: ") + c.shot) }   // phone notes have none
         if c.imageFirst { lines.append(L(TrayStore.imageFirstMarks[0], TrayStore.imageFirstMarks[1])) }
         lines.append("")
@@ -138,6 +142,21 @@ enum TrayStore {
         lines.append("")
         lines.append((L("批注：", "Note: ") + c.note.trimmingCharacters(in: .whitespacesAndNewlines)).trimmingCharacters(in: .whitespaces))
         return lines.joined(separator: "\n")
+    }
+
+    /// " 第 12 页" / ", page 12", after a PDF's path or URL.
+    static func pageSuffix(_ n: Int) -> String { L(" 第 \(n) 页", ", page \(n)") }
+
+    /// A "文件：/…/a.pdf 第 12 页" / "File: /…/a.pdf, page 12" line (any language), for the tray window's link.
+    static func pdfLink(in line: String) -> PDFLink? {
+        for prefix in ["文件：", "File: "] where line.hasPrefix(prefix) {
+            let rest = String(line.dropFirst(prefix.count))
+            guard let r = rest.range(of: "(?: 第 (\\d+) 页|, page (\\d+))$", options: .regularExpression) else { return nil }
+            let path = String(rest[..<r.lowerBound])
+            guard path.lowercased().hasSuffix(".pdf"), let n = Int(rest[r].filter(\.isNumber)) else { return nil }
+            return PDFLink(path: path, page: n)
+        }
+        return nil
     }
 
     static let imageFirstMarks = ["⚠ 这段以截图为准", "⚠ Read the screenshot for this one"]

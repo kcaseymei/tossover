@@ -30,6 +30,7 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
             let len = (new as NSString).length
             textView.setSelectedRange(NSRange(location: min(sel.location, len), length: 0))
         }
+        linkify()
         updateTitle()
     }
 
@@ -40,6 +41,77 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
 
     private func updateTitle() {
         panel?.title = tray.map { L("收集盘 · \($0.meta.count) 段", "Tray · \($0.meta.count) items") } ?? L("收集盘", "Tray")
+    }
+
+    // MARK: links on the source lines
+
+    /// Makes the source lines clickable: URLs, jump links, file paths, and a PDF at its page.
+    /// The text stays plain; links are attributes added after each reload.
+    private func linkify() {
+        guard let storage = textView.textStorage else { return }
+        let text = storage.string as NSString
+        storage.beginEditing()
+        storage.removeAttribute(.link, range: NSRange(location: 0, length: text.length))
+        var app = ""
+        var at = 0
+        for line in storage.string.components(separatedBy: "\n") {
+            let len = (line as NSString).length
+            defer { at += len + 1 }
+            if let r = line.range(of: "^## (?:材料|Item) \\d+ · ", options: .regularExpression) {
+                app = String(line[r.upperBound...].prefix { $0 != "·" }).trimmingCharacters(in: .whitespaces)
+                continue
+            }
+            for prefix in ["来源：", "Source: ", "跳到原文：", "Jump to passage: ", "文件：", "File: "] where line.hasPrefix(prefix) {
+                let start = (prefix as NSString).length
+                let rest = String(line.dropFirst(prefix.count))
+                var target: URL?, shown = rest
+                if let pdf = TrayStore.pdfLink(in: line) {
+                    var c = URLComponents(); c.scheme = "tossover-pdf"; c.host = "open"
+                    c.queryItems = [URLQueryItem(name: "path", value: pdf.path), URLQueryItem(name: "page", value: "\(pdf.page)"),
+                                    URLQueryItem(name: "app", value: app)]
+                    target = c.url
+                } else if prefix.hasPrefix("文件") || prefix.hasPrefix("File") {
+                    target = rest.hasPrefix("/") ? URL(fileURLWithPath: rest) : nil
+                } else {
+                    // A URL, then maybe the page of a local PDF (" 第 12 页" / ", page 12"): link the URL at that page.
+                    let page = rest.range(of: "(?: 第 \\d+ 页|, page \\d+)$", options: .regularExpression)
+                    shown = page.map { String(rest[..<$0.lowerBound]) } ?? String(rest.prefix { $0 != " " })
+                    let n = page.flatMap { Int(rest[$0].filter(\.isNumber)) }
+                    target = URL(string: n.map { PDFPageFinder.pageLink(shown, page: $0) } ?? shown).flatMap { $0.scheme == nil ? nil : $0 }
+                }
+                if let target {
+                    storage.addAttribute(.link, value: target, range: NSRange(location: at + start, length: (shown as NSString).length))
+                }
+                break
+            }
+        }
+        storage.endEditing()
+    }
+
+    func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+        guard let url = link as? URL else { return false }
+        if url.scheme == "tossover-pdf" {
+            let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            func v(_ n: String) -> String? { q.first { $0.name == n }?.value }
+            if let path = v("path"), let page = v("page").flatMap(Int.init) { PDFOpener.open(path: path, page: page, app: v("app") ?? "") }
+            return true
+        }
+        // A local PDF page link ("file:///…/a.pdf#page=12"): through the browser it came from.
+        if url.isFileURL, url.fragment?.hasPrefix("page=") == true, let app = appOfLine(at: charIndex),
+           SourceFinder.chromeLike.contains(app) || app == "Safari" {
+            PDFOpener.openInBrowser(url.absoluteString, app: app)
+            return true
+        }
+        NSWorkspace.shared.open(url)
+        return true
+    }
+
+    /// The app named in the "## 材料 N · App · …" heading above this point of the text.
+    private func appOfLine(at index: Int) -> String? {
+        let before = (textView.string as NSString).substring(to: min(index, (textView.string as NSString).length))
+        guard let line = before.components(separatedBy: "\n").reversed().first(where: { $0.hasPrefix("## ") }),
+              let r = line.range(of: "^## (?:材料|Item) \\d+ · ", options: .regularExpression) else { return nil }
+        return String(line[r.upperBound...].prefix { $0 != "·" }).trimmingCharacters(in: .whitespaces)
     }
 
     // MARK: edits
