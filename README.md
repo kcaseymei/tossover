@@ -1,3 +1,5 @@
+<img src="assets/icon-256.png" width="96" alt="TossOver icon">
+
 # TossOver
 
 **Box anything on your screen and toss it over to your AI agent — text, screenshot, source link and your note, in one paste.**

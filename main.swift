@@ -35,8 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             defaults.set(true, forKey: "migratedOldSettings")
         }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "paperplane", accessibilityDescription: "TossOver")
-        statusItem.button?.image?.isTemplate = true
+        statusItem.button?.image = Self.menuBarIcon()
         statusItem.button?.imagePosition = .imageLeft
         buildMenu()
         Hotkeys.shared.onPress = { [weak self] action in
@@ -173,6 +172,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             CGRequestScreenCaptureAccess()
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
         }
+    }
+
+    /// The menu-bar mark: three corners of a selection box, a paper plane as the fourth
+    /// (same drawing as assets/menubar.svg, on its 24-unit grid).
+    static func menuBarIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            let t = NSAffineTransform()
+            t.scale(by: 18.0 / 24.0)
+            t.concat()
+            NSColor.black.set()
+            let box = NSBezierPath()
+            box.lineWidth = 2
+            box.lineCapStyle = .round
+            box.lineJoinStyle = .round
+            for corner in [[(8.5, 8.0), (4.5, 8.0), (4.5, 12.0)], [(4.5, 16.0), (4.5, 20.0), (8.5, 20.0)], [(12.5, 20.0), (16.5, 20.0), (16.5, 16.0)]] {
+                box.move(to: NSPoint(x: corner[0].0, y: corner[0].1))
+                box.line(to: NSPoint(x: corner[1].0, y: corner[1].1))
+                box.line(to: NSPoint(x: corner[2].0, y: corner[2].1))
+            }
+            box.stroke()
+            let plane = NSBezierPath()
+            let pts = [(21.5, 2.5), (2.8, 9.6), (9.8, 12.7), (12.9, 19.7)].map { NSPoint(x: 10.2 + $0.0 * 0.56, y: 1.3 + $0.1 * 0.56) }
+            plane.move(to: pts[0])
+            for p in pts.dropFirst() { plane.line(to: p) }
+            plane.close()
+            plane.fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "TossOver"
+        return image
     }
 
     var loginItem: NSMenuItem!

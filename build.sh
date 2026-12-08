@@ -16,7 +16,8 @@ if [[ "$1" == "--package" ]]; then
 else
   APP="$HOME/Applications/TossOver.app"
 fi
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"   # made by tools/makeicon.swift from assets/icon.svg
 TMP="$(mktemp -d)"
 
 # One binary per processor type, then joined.
@@ -37,6 +38,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>TossOver</string>
   <key>CFBundleDisplayName</key><string>TossOver</string>
   <key>CFBundleExecutable</key><string>TossOver</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>

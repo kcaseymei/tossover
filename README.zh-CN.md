@@ -1,3 +1,5 @@
+<img src="assets/icon-256.png" width="96" alt="TossOver 图标">
+
 # TossOver
 
 **框选屏幕上的任何内容，连同文字、截图、来源链接和你的批注，一次粘贴交给 AI agent。**
