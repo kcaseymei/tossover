@@ -102,6 +102,11 @@ h1 em { font-style: normal; color: var(--accent); }
 .card .first { font-weight: 600; font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: .55em; }
 .card .note { border: 2px solid var(--accent); border-radius: .5em; padding: .4em .6em; font-size: .85em; min-height: 2.3em; display: flex; align-items: center; gap: .5em; }
 .card .note .ph { color: var(--muted); }
+.card .acts { display: flex; gap: .3em; margin-top: .55em; font-size: .75em; }
+.card .acts i { flex: 1; }
+.card .acts > span { background: var(--soft); border: 1px solid var(--line); border-radius: .45em; padding: .15em .7em; }
+.card .acts .pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); transition: transform .15s; }
+.card .acts .pri.press { transform: scale(.92); }
 .wave { display: none; gap: .16em; align-items: center; height: 1em; }
 .wave i { width: .18em; background: var(--accent); border-radius: .1em; height: 30%; animation: wave .7s ease-in-out infinite; }
 .wave i:nth-child(2) { animation-delay: .1s } .wave i:nth-child(3) { animation-delay: .2s } .wave i:nth-child(4) { animation-delay: .3s }
@@ -237,9 +242,10 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       <div class="cursor" id="cursor"></div>
       <div class="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>1</kbd></div>
       <div class="card">
-        <div class="hd"><span><span class="en">New tray · item 1 · Where attention goes</span><span class="zh">新开一盘 · 材料 1 · 注意力去了哪里</span></span><span><span class="en">Done</span><span class="zh">收起</span></span></div>
+        <div class="hd"><span><span class="en">New tray · item 1 · Where attention goes</span><span class="zh">新开一盘 · 材料 1 · 注意力去了哪里</span></span><span>✕</span></div>
         <div class="first" id="first"></div>
         <div class="note"><span class="wave"><i></i><i></i><i></i><i></i></span><span id="note"></span></div>
+        <div class="acts"><span><span class="en">Copy</span><span class="zh">复制</span></span><i></i><span class="pri" id="hand"><span class="en">Hand to AI</span><span class="zh">交给 AI</span></span><span>▾</span></div>
       </div>
       <div class="term">
         <div class="pastekey"><kbd>⌘</kbd><kbd>V</kbd></div>
@@ -251,7 +257,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     </div>
     <div class="steps">
       <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌘⇧1, drag over the passage.</span><span class="zh">按 ⌘⇧1，拖过那段内容。</span></div>
-      <div class="step" data-step="2"><b><span class="n">2</span><span class="en">Add a note</span><span class="zh">加一句批注</span></b><span class="en">Type or dictate into the card. Or skip it.</span><span class="zh">在卡片里打字或语音输入，也可以不写。</span></div>
+      <div class="step" data-step="2"><b><span class="n">2</span><span class="en">Add a note</span><span class="zh">加一句批注</span></b><span class="en">Buttons appear next to the box. Type or dictate a note, or pick one from ▾.</span><span class="zh">框旁边弹出按钮。打字或语音输入批注，或从 ▾ 里选一个。</span></div>
       <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Hand it over</span><span class="zh">交出去</span></b><span class="en">Paste the line on your clipboard, or let the agent fetch the tray. Connect Claude Code, Codex or Cursor from the menu in one click.</span><span class="zh">粘贴剪贴板里那一行，或让 agent 自己来取。在菜单里一键连接 Claude Code、Codex 或 Cursor。</span></div>
     </div>
     <div class="note-small"><span class="en">Animated illustration of the real flow.</span><span class="zh">动画示意，流程与真实使用一致。</span></div>
@@ -292,7 +298,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
           <div class="v-card"><div class="l1"></div><div class="v-field"><span class="wave on"><i></i><i></i><i></i><i></i></span><span class="en">“use as the opening”</span><span class="zh">“用这句做开头”</span></div></div>
         </div>
         <h3><span class="en">Your note, typed or spoken</span><span class="zh">批注，打字或说话</span></h3>
-        <p><span class="en">The card takes the keyboard, then leaves. Click the text to fix a misread word.</span><span class="zh">卡片自动拿到键盘，用完自己消失。识别错了可以点开改。</span></p>
+        <p><span class="en">Right next to the box: Copy, Hand to AI, or ▾ for summarize, explain, translate. A floating button starts a capture without the shortcut.</span><span class="zh">就在框旁边：复制、交给 AI，或从 ▾ 选总结、解释、翻译。屏幕边上的悬浮按钮不用快捷键也能框选。</span></p>
       </div>
       <div class="feat">
         <div class="viz" aria-hidden="true">
@@ -402,7 +408,7 @@ Note: use this as the opening quote
 (function () {
   var body = document.body, screen = document.getElementById('screen');
   // Bump these for a new release: every download link and button label on the page follows.
-  var RELEASE = { version: '0.4.1', size: '0.6 MB' };
+  var RELEASE = { version: '0.5.0', size: '0.6 MB' };
   document.querySelectorAll('a.dl').forEach(function (a) {
     a.href = 'https://github.com/kcaseymei/tossover/releases/download/v' + RELEASE.version + '/TossOver-' + RELEASE.version + '.zip';
   });
@@ -458,11 +464,21 @@ Note: use this as the opening quote
       sel.style.width = (r.w + 2 * pad) + '%'; sel.style.height = (r.h + 2 * pad) + '%';
     });
     // 2. the card, a dictated note
-    later(3100, function () { cur.style.opacity = 0; sel.style.opacity = 0; state('s-card'); step(2); });
+    later(3100, function () {
+      // The strip appears next to the box: below it, or above it when there is no room (same rule as the app).
+      var card = document.querySelector('.card');
+      var h = card.offsetHeight / screen.offsetHeight * 100, w = card.offsetWidth / screen.offsetWidth * 100;
+      var below = r.t + r.h + pad + 2, above = r.t - pad - 2 - h;
+      card.style.right = 'auto'; card.style.bottom = 'auto';
+      card.style.left = Math.min(Math.max(r.l - pad, 2), 98 - w) + '%';
+      card.style.top = (below + h <= 97 ? below : above >= 3 ? above : 97 - h) + '%';
+      cur.style.opacity = 0; sel.style.opacity = 0; state('s-card'); step(2);
+    });
     later(4100, function () { state('s-card', 's-speak'); $('note').textContent = ''; });
     later(5600, function () { state('s-card'); type($('note'), t.note, 28); });
     // 3. paste into the agent
-    later(7600, function () { state('s-agent', 's-paste'); step(3); });
+    later(7300, function () { $('hand').classList.add('press'); });
+    later(7600, function () { $('hand').classList.remove('press'); state('s-agent', 's-paste'); step(3); });
     later(8300, function () { $('paste').textContent = t.paste; });
     later(9000, function () { state('s-agent'); });
     t.agent.forEach(function (line, i) {
