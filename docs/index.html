@@ -96,6 +96,40 @@ h1 em { font-style: normal; color: var(--accent); }
 .step .n { color: var(--accent); font-weight: 700; margin-right: 6px; }
 .note-small { text-align: center; color: var(--muted); font-size: 13px; margin-top: 10px; }
 
+
+/* feature pictures */
+.viz { height: 96px; border-radius: 10px; background: var(--soft); margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 14px; overflow: hidden; font-size: 13px; color: var(--muted); }
+.viz i { display: block; height: 6px; border-radius: 3px; background: var(--line); width: 100%; }
+.v-shot, .v-text, .v-page { width: 74px; height: 62px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); padding: 9px 8px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+.v-shot { background: repeating-linear-gradient(135deg, var(--panel) 0 6px, var(--soft) 6px 12px); }
+.v-shot span { position: absolute; right: 5px; bottom: 4px; font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+.v-text b { color: var(--accent); font-size: 14px; line-height: 1; }
+.v-text i { background: var(--muted); opacity: .55; }
+.v-arrow { color: var(--accent); font-size: 20px; font-weight: 700; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.v-arrow small { font-size: 9px; letter-spacing: .06em; margin-top: 3px; }
+.v-page { width: 86px; }
+.v-page i.hit { background: var(--accent); opacity: .75; }
+.v-link { display: flex; align-items: center; gap: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 12px; white-space: nowrap; }
+.v-link svg { width: 14px; height: 14px; color: var(--accent); }
+.v-link em { font-style: normal; color: var(--accent); font-weight: 600; }
+.v-card { width: 210px; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; box-shadow: 0 6px 16px rgba(0,0,0,.1); }
+.v-card .l1 { height: 6px; width: 70%; border-radius: 3px; background: var(--muted); opacity: .5; margin-bottom: 8px; }
+.v-field { border: 2px solid var(--accent); border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.wave.on { display: flex; flex: none; }
+.viz .wave i { width: 3px; height: 30%; background: var(--accent); }
+.v-tray { display: flex; gap: 7px; padding: 9px 10px 12px; border: 2px solid var(--muted); border-top: 0; border-radius: 0 0 12px 12px; }
+.v-tray.small { padding: 7px 8px 10px; }
+.v-item { width: 34px; height: 44px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+.v-tray.small .v-item { width: 26px; height: 34px; }
+.v-item.ghost-item { background: none; border-style: dashed; color: var(--muted); box-shadow: none; }
+.v-agent { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--ink); }
+.v-agent svg { width: 34px; height: 34px; color: var(--accent); }
+.v-mac { display: flex; align-items: center; gap: 6px; }
+.v-mac svg { width: 44px; height: 44px; color: var(--accent); }
+.v-mac span { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; font: 600 11px "SF Mono", ui-monospace, monospace; }
+.v-nocloud svg { width: 38px; height: 38px; opacity: .7; }
+.v-nocloud .slash { stroke: var(--accent); stroke-width: 2.4; }
+
 /* ---------- sections ---------- */
 section { padding: 54px 0 0; }
 h2 { font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.02em; margin: 0 0 8px; }
@@ -186,12 +220,54 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     <h2><span class="en">What the agent gets</span><span class="zh">agent 拿到的是什么</span></h2>
     <p class="sub"><span class="en">Not a bare screenshot. Each capture carries where it came from and what you want with it.</span><span class="zh">不是一张孤零零的截图。每段材料都带着出处，以及你想拿它做什么。</span></p>
     <div class="grid">
-      <div class="feat"><h3><span class="en">Text, read on your Mac</span><span class="zh">文字，本机识别</span></h3><p><span class="en">Apple Vision reads the text in many languages. Wrapped lines are joined, lists are kept.</span><span class="zh">用 Apple Vision 识别多种语言的文字，换行自动接好，列表保留。</span></p></div>
-      <div class="feat"><h3><span class="en">The source, with a way back</span><span class="zh">来源，还能跳回去</span></h3><p><span class="en">App, window title, page URL and a link that jumps to the exact passage — or the local file path.</span><span class="zh">应用、窗口标题、网页地址，以及一个能跳回原文那一段的链接，或本地文件路径。</span></p></div>
-      <div class="feat"><h3><span class="en">Your note</span><span class="zh">你的批注</span></h3><p><span class="en">The card takes the keyboard, so typing or any dictation tool just works. It leaves on its own.</span><span class="zh">卡片自动拿到键盘，打字或任何语音输入工具都能直接用，用完自己消失。</span></p></div>
-      <div class="feat"><h3><span class="en">One tray, many captures</span><span class="zh">一盘装多段</span></h3><p><span class="en">Captures collect in one tray. A new tray starts by itself after a hand-off or a 30-minute pause.</span><span class="zh">多次截取放进同一盘。交出去之后，或停了 30 分钟，会自动开新的一盘。</span></p></div>
-      <div class="feat"><h3><span class="en">Agents can fetch it</span><span class="zh">agent 可以自己来取</span></h3><p><span class="en">A bundled MCP server lets Claude Code and others read the latest tray — no paste at all.</span><span class="zh">自带 MCP 服务，Claude Code 等可以直接读取最新一盘，连粘贴都不用。</span></p></div>
-      <div class="feat"><h3><span class="en">Private by design</span><span class="zh">不外传</span></h3><p><span class="en">Plain markdown files and PNGs in a folder on your Mac. TossOver sends nothing anywhere.</span><span class="zh">就是你 Mac 上一个文件夹里的 markdown 和 PNG。TossOver 不向任何地方发送数据。</span></p></div>
+      <div class="feat">
+        <div class="viz" aria-hidden="true">
+          <div class="v-shot"><i></i><i></i><i></i><span>PNG</span></div>
+          <div class="v-arrow">→</div>
+          <div class="v-text"><b>Aa</b><i></i><i></i><i style="width:60%"></i></div>
+        </div>
+        <h3><span class="en">Text, read on your Mac</span><span class="zh">文字，本机识别</span></h3>
+        <p><span class="en">Many languages. Lines joined, lists kept.</span><span class="zh">支持多种语言，换行接好，列表保留。</span></p>
+      </div>
+      <div class="feat">
+        <div class="viz" aria-hidden="true">
+          <div class="v-page"><i></i><i class="hit"></i><i class="hit" style="width:70%"></i><i></i></div>
+          <div class="v-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>example.com<em>#text</em></div>
+        </div>
+        <h3><span class="en">The source, with a way back</span><span class="zh">来源，还能跳回去</span></h3>
+        <p><span class="en">A link that jumps to the exact passage.</span><span class="zh">一个链接，直接跳回原文那一段。</span></p>
+      </div>
+      <div class="feat">
+        <div class="viz" aria-hidden="true">
+          <div class="v-card"><div class="l1"></div><div class="v-field"><span class="wave on"><i></i><i></i><i></i><i></i></span><span class="en">“use as the opening”</span><span class="zh">“用这句做开头”</span></div></div>
+        </div>
+        <h3><span class="en">Your note, typed or spoken</span><span class="zh">批注，打字或说话</span></h3>
+        <p><span class="en">The card takes the keyboard, then leaves.</span><span class="zh">卡片自动拿到键盘，用完自己消失。</span></p>
+      </div>
+      <div class="feat">
+        <div class="viz" aria-hidden="true">
+          <div class="v-tray"><div class="v-item">1</div><div class="v-item">2</div><div class="v-item">3</div><div class="v-item ghost-item">+</div></div>
+        </div>
+        <h3><span class="en">One tray, many captures</span><span class="zh">一盘装多段</span></h3>
+        <p><span class="en">A new tray starts by itself after a hand-off.</span><span class="zh">交出去之后，自动开新的一盘。</span></p>
+      </div>
+      <div class="feat">
+        <div class="viz" aria-hidden="true">
+          <div class="v-tray small"><div class="v-item">1</div><div class="v-item">2</div></div>
+          <div class="v-arrow">→<small>MCP</small></div>
+          <div class="v-agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V3.5M9 12.5v1.5M15 12.5v1.5"/></svg>Agent</div>
+        </div>
+        <h3><span class="en">Agents can fetch it</span><span class="zh">agent 可以自己来取</span></h3>
+        <p><span class="en">Built-in MCP server. No paste at all.</span><span class="zh">自带 MCP 服务，连粘贴都不用。</span></p>
+      </div>
+      <div class="feat">
+        <div class="viz" aria-hidden="true">
+          <div class="v-mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.500 19h-15A1.500 1.500 0 0 1 3 17.500Z"/></svg><span>.md</span><span>.png</span></div>
+          <div class="v-nocloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.6-7.960A6 6 0 0 1 18 9.500 4.300 4.300 0 0 1 17.500 18Z"/><path d="M4 4l16 16" class="slash"/></svg></div>
+        </div>
+        <h3><span class="en">Stays on your Mac</span><span class="zh">只留在你的 Mac 上</span></h3>
+        <p><span class="en">Plain files in a folder. Nothing is sent anywhere.</span><span class="zh">就是文件夹里的普通文件，不向任何地方发送。</span></p>
+      </div>
     </div>
   </section>
 
