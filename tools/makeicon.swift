@@ -23,6 +23,7 @@ let p = Process()
 p.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 p.arguments = ["-c", "icns", set, "-o", "assets/AppIcon.icns"]
 try! p.run(); p.waitUntilExit()
+try? FileManager.default.removeItem(atPath: "assets/icon-256.png")
 try? FileManager.default.copyItem(atPath: "\(set)/icon_128x128@2x.png", toPath: "assets/icon-256.png")
 try? FileManager.default.removeItem(atPath: set)
 print("assets/AppIcon.icns")
