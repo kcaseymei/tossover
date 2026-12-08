@@ -4,11 +4,11 @@
   "name": "tossover-relay",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
-  // The relay's public address, without a trailing slash. Set to the workers.dev URL before deploying.
-  "vars": { "PUBLIC_URL": "http://127.0.0.1:8787" },
+  // The relay's public address, without a trailing slash. `wrangler dev` uses .dev.vars instead.
+  "vars": { "PUBLIC_URL": "https://tossover-relay.tossover-relay.workers.dev" },
   "kv_namespaces": [
-    // Replace with the id from `npx wrangler kv namespace create OAUTH_KV` before deploying.
-    { "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }
+    // Created 2026-12-07 with `npx wrangler kv namespace create OAUTH_KV`.
+    { "binding": "OAUTH_KV", "id": "77fcbe0c87b84b838e178244a041142e" }
   ],
   "durable_objects": {
     "bindings": [{ "name": "MAILBOX", "class_name": "Mailbox" }]

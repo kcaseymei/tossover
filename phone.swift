@@ -23,8 +23,8 @@ struct PhoneNote: Codable {
 struct PhoneError: Error, CustomStringConvertible { var description: String }
 
 enum PhoneRelay {
-    /// The deployed relay. Empty until Casey deploys it (plans/phone-capture.md, step 4).
-    static let builtIn = ""
+    /// The deployed relay (relay/, deployed 2026-12-07).
+    static let builtIn = "https://tossover-relay.tossover-relay.workers.dev"
     static let info = "tossover-phone-v1"
 
     /// TOSSOVER_RELAY (tests, local `wrangler dev`) or the "relayURL" setting, else the built-in address.

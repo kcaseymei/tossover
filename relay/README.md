@@ -17,7 +17,12 @@ node test/e2e.mjs           # plays the Mac and the phone AI: 36 checks
 test/mac-pickup.sh          # the real Swift pickup code against the local relay
 ```
 
-## Deploy (Casey)
+## Deployed
+
+`https://tossover-relay.tossover-relay.workers.dev` (connector: `…/mcp`), Cloudflare account of caseymei66@gmail.com, KV namespace `77fcbe0c87b84b838e178244a041142e`. Deployed 2026-12-07. Check it with `RELAY=https://tossover-relay.tossover-relay.workers.dev node test/e2e.mjs`.
+`.dev.vars` points `PUBLIC_URL` back at `127.0.0.1` for `wrangler dev`.
+
+## Deploy steps (done once, 2026-12-07)
 
 1. `npx wrangler login` (opens the browser; Casey signs in).
 2. `npx wrangler kv namespace create OAUTH_KV` and put the id into `wrangler.jsonc`.

@@ -81,7 +81,8 @@ OpenAI's developer docs list Plus and Pro as eligible for developer mode (web: S
 ### Status (2026-12-07)
 
 - Done and tested locally under `npx wrangler dev`: the relay (`relay/`, `node relay/test/e2e.mjs`: 36 checks: pairing, OAuth, MCP, encryption, pickup and delete, separate mailboxes, unpair) and the Mac pickup (`relay/test/mac-pickup.sh`: CryptoKit opens what the Worker sealed; the note becomes a tray). The 连接手机 AI… window was run in demo mode (`TOSSOVER_DEMO=phone TOSSOVER_DEMO_CODE=1 TOSSOVER_RELAY=http://127.0.0.1:8787`): the code button, pairing and the 60-second pickup worked.
-- Not done: deploy, the real relay address in `PhoneRelay.builtIn`, adding the connectors, Claude and ChatGPT on a real phone, the installed app (not rebuilt yet). Until `builtIn` is set the window says the relay is not online yet.
+- Deployed 2026-12-07 after Casey's `wrangler login`: `https://tossover-relay.tossover-relay.workers.dev` (connector `…/mcp`). The same e2e (36 checks) and the Swift pickup pass against it. `PhoneRelay.builtIn` is set; the app is rebuilt and installed.
+- Not done: adding the connectors in Claude and ChatGPT (Casey), a real phone test, the product page privacy text (when it ships).
 
 ### Order
 

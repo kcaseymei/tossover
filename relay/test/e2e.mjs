@@ -132,6 +132,7 @@ let opened = true;
 try { await open(mac, theirs.notes[0].box); } catch { opened = false; }
 check(!opened, "a different Mac's key cannot open the note");
 check((await (await fetch(`${BASE}/mac/notes`, { headers: mac.auth })).json()).notes.length === 0, "mailboxes are separate");
+await fetch(`${BASE}/mac/mailbox`, { method: "DELETE", headers: other.auth });   // leave nothing behind
 
 // Unpair: the mailbox goes, and the phone's tokens stop working.
 check((await fetch(`${BASE}/mac/mailbox`, { method: "DELETE", headers: mac.auth })).status === 200, "mac: unpair");
