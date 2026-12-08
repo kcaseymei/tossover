@@ -37,7 +37,15 @@ h1 em { font-style: normal; color: var(--accent); }
 .btn { display: inline-block; padding: 12px 22px; border-radius: 12px; font-weight: 600; text-decoration: none; font-size: 16px; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); }
 .btn.second { border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+.btn small { display: block; font-weight: 500; font-size: 12px; opacity: .8; margin-top: 2px; }
+.cta { align-items: center; }
 .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
+.first-run { max-width: 560px; margin: 16px auto 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--muted); font-size: 14px; text-align: left; }
+.first-run b { color: var(--ink); }
+.faq details { border-top: 1px solid var(--line); padding: 14px 0; }
+.faq details:last-child { border-bottom: 1px solid var(--line); }
+.faq summary { cursor: pointer; font-weight: 600; font-size: 17px; }
+.faq details p { color: var(--muted); margin: 8px 0 0; max-width: 700px; }
 
 /* ---------- demo ---------- */
 .demo { margin: 34px auto 10px; }
@@ -172,10 +180,14 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       <span class="zh">一个 macOS 菜单栏小工具。框选屏幕上的任何内容，文字、截图、来源链接和你的批注，一次粘贴全部交出去。</span>
     </p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/kcaseymei/tossover/releases"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span></a>
+      <a class="btn primary" href="https://github.com/kcaseymei/tossover/releases/download/v0.3/TossOver-0.3.zip"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span><small>v0.3 · 0.5 MB · macOS 13+</small></a>
       <a class="btn second" href="https://github.com/kcaseymei/tossover"><span class="en">View source</span><span class="zh">查看源码</span></a>
     </div>
-    <div class="fine"><span class="en">Free and open source · macOS 13+ · everything stays on your Mac</span><span class="zh">免费开源 · macOS 13 及以上 · 内容只留在你的 Mac 上</span></div>
+    <div class="fine"><span class="en">Free and open source · everything stays on your Mac</span><span class="zh">免费开源 · 内容只留在你的 Mac 上</span></div>
+    <div class="first-run">
+      <span class="en"><b>First launch:</b> macOS blocks the app because it is not notarized. Open System Settings → Privacy &amp; Security and click <b>Open Anyway</b>. You do this once.</span>
+      <span class="zh"><b>第一次打开：</b>macOS 会拦住它，因为应用没有经过苹果公证。到“系统设置 → 隐私与安全性”点<b>仍要打开</b>，只需要一次。</span>
+    </div>
   </div>
 
   <div class="demo" aria-label="Animated demo">
@@ -308,13 +320,13 @@ Note: use this as the opening quote
     <p class="sub"><span class="en">macOS 13 or later, Apple silicon or Intel.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。</span></p>
     <div class="two">
       <ol class="install en">
-        <li>Download the zip from <a href="https://github.com/kcaseymei/tossover/releases">Releases</a>, unzip, move TossOver into Applications and open it.</li>
+        <li><a href="https://github.com/kcaseymei/tossover/releases/download/v0.3/TossOver-0.3.zip">Download the zip</a>, unzip, move TossOver into Applications and open it.</li>
         <li>macOS blocks the first launch because the app is not notarized. Go to System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</li>
         <li>Allow Screen Recording when TossOver asks, then start it again.</li>
         <li>Press ⌘⇧1 and box something.</li>
       </ol>
       <ol class="install zh">
-        <li>在 <a href="https://github.com/kcaseymei/tossover/releases">Releases</a> 下载 zip，解压，把 TossOver 拖进“应用程序”并打开。</li>
+        <li><a href="https://github.com/kcaseymei/tossover/releases/download/v0.3/TossOver-0.3.zip">下载 zip</a>，解压，把 TossOver 拖进“应用程序”并打开。</li>
         <li>第一次会被 macOS 拦住，因为应用没有经过苹果公证。到“系统设置 → 隐私与安全性”点<b>仍要打开</b>。</li>
         <li>按提示允许屏幕录制，然后重新启动 TossOver。</li>
         <li>按 ⌘⇧1，框一段内容试试。</li>
@@ -327,6 +339,15 @@ Note: use this as the opening quote
         <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All three can be changed in the menu.</span><span class="zh">三个都可以在菜单里改。</span></td></tr>
       </table>
     </div>
+  </section>
+
+  <section class="faq">
+    <h2><span class="en">Questions</span><span class="zh">常见问题</span></h2>
+    <details><summary><span class="en">Is it free?</span><span class="zh">免费吗？</span></summary><p><span class="en">Yes. TossOver is free and open source under the MIT license. There is no account and no paid tier.</span><span class="zh">免费。TossOver 开源，采用 MIT 许可证，不需要账号，也没有付费版。</span></p></details>
+    <details><summary><span class="en">Which permissions does it need?</span><span class="zh">需要哪些权限？</span></summary><p><span class="en">Screen Recording is required, to read the area you box. Automation is asked the first time you capture in a browser, to read the page address. Accessibility is optional, to read the file path of a PDF or document. It does not use the microphone.</span><span class="zh">必须的只有屏幕录制，用来读取你框选的区域。第一次在浏览器里框选时会问“自动化”权限，用来读取网页地址。“辅助功能”是可选的，用来读取 PDF 等文档的文件路径。它不使用麦克风。</span></p></details>
+    <details><summary><span class="en">Does anything leave my Mac?</span><span class="zh">内容会上传吗？</span></summary><p><span class="en">No. Text is read on your Mac by Apple’s built-in recognition, and trays are plain files in ~/TossOver. TossOver makes no network connection. Your content goes to an agent only when you paste it or the agent fetches it.</span><span class="zh">不会。文字由 macOS 自带的识别功能在本机读出，收集盘就是 ~/TossOver 里的普通文件。TossOver 不联网。只有你粘贴出去，或 agent 来取的时候，内容才会交给 agent。</span></p></details>
+    <details><summary><span class="en">Which Macs are supported?</span><span class="zh">支持哪些 Mac？</span></summary><p><span class="en">macOS 13 or later, Apple silicon or Intel. So far it is tested on one Apple silicon Mac. If it fails on yours, please open an issue on GitHub.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。目前只在一台 Apple 芯片的 Mac 上测试过。如果在你的 Mac 上有问题，请到 GitHub 提 issue。</span></p></details>
+    <details><summary><span class="en">How does it reach my agent?</span><span class="zh">怎么交给 agent？</span></summary><p><span class="en">Two ways. After each capture the clipboard holds one line with the tray’s path, so you paste it into Claude Code, Codex, Cursor or any agent that can read files. Or add the built-in MCP server, and the agent fetches the latest tray by itself.</span><span class="zh">两种方式。每次框选后，剪贴板里是一行带收集盘路径的话，粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。也可以接上自带的 MCP 服务，让 agent 自己来取最新的一盘。</span></p></details>
   </section>
 
   <footer>
