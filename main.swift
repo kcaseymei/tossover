@@ -51,11 +51,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         card.onChange = { [weak self] in self?.trayWindow.reload() }
         // The note is final when the card closes: refresh the hand-off text then. (Not on every
         // keystroke: Handy pastes through the clipboard and puts the old content back afterwards.)
-        card.onClose = { [weak self] in self?.updateClipboard() }
+        // The plane on the floating dot comes back now: the hand-off text is ready to paste.
+        // (Not when a new capture closed the card: then the plane stays out for that one.)
+        card.onClose = { [weak self] in
+            guard let self else { return }
+            self.updateClipboard()
+            if !self.busy { self.dot.land(received: true) }
+        }
         // "Copy just this text" on the card: keep that on the clipboard until the next capture.
         card.onCopyText = { [weak self] text in self?.setClipboard(text); self?.clipboardHeld = true }
         card.onHandOff = { [weak self] in
             self?.clipboardHeld = false
+            self?.markHandedOff()
             self?.flash(L("已备好，粘贴给 agent", "Ready: paste it to your agent"))
         }
         trayWindow.onRenamed = { [weak self] in self?.updateClipboard() }
@@ -258,15 +265,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openBasket() { trayWindow.tray = forceNewTray ? nil : tray; trayWindow.show() }
 
+    /// The next capture starts a new tray (Hand to AI, or the hand-off line or text copied by hand).
+    func markHandedOff() {
+        guard let tray else { return }
+        TrayStore.markHandedOff(tray.dir)
+    }
+
     func copyPath() {
         guard let tray else { return }
         setClipboard(TrayStore.handoffLine(tray.file))
+        markHandedOff()
         trayWindow.flash(L("已复制路径", "path copied"))
     }
 
     func copyAll() {
         guard let tray else { return }
         setClipboard(tray.text)
+        markHandedOff()
         trayWindow.flash(L("已复制全文", "text copied"))
     }
 
@@ -381,7 +396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let endPoint = NSEvent.mouseLocation   // where the drag ended
                 guard let image = NSImage(contentsOfFile: path),
                       let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { self.dot.land(received: false); return } // cancelled
-                self.dot.land(received: true)
+                // The plane stays out until the card closes (card.onClose).
                 self.lastBox = Self.boxedArea(start: self.dragStart, end: endPoint, pixels: NSSize(width: cg.width, height: cg.height))
                 if newTray { self.forceNewTray = true }   // only once the capture really happened
                 // The card comes up at once with what is known already (app and window title);
@@ -389,7 +404,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let win = SourceFinder.windowUnder(endPoint)
                 var source = CaptureSource()
                 source.app = win?.owner ?? ""; source.windowTitle = win?.title ?? ""
-                guard let (t, n) = self.addToTray(text: CaptureCard.pendingText, image: URL(fileURLWithPath: path), source: source) else { return }
+                guard let (t, n) = self.addToTray(text: CaptureCard.pendingText, image: URL(fileURLWithPath: path), source: source) else { self.dot.land(received: false); return }
                 DispatchQueue.global(qos: .userInitiated).async {
                     let (text, stats) = Self.recognize(cg)
                     DispatchQueue.main.async {
@@ -455,11 +470,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         task.arguments = ["-i", "-x", path]   // interactive box select, no sound
         task.terminationHandler = { [weak self] _ in
             defer { try? FileManager.default.removeItem(atPath: path); DispatchQueue.main.async { self?.busy = false } }
-            let image = NSImage(contentsOfFile: path)
-            DispatchQueue.main.async { self?.dot.land(received: image != nil) }
-            guard let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return } // cancelled
+            guard let image = NSImage(contentsOfFile: path),
+                  let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {   // cancelled
+                DispatchQueue.main.async { self?.dot.land(received: false) }
+                return
+            }
             let text = Self.recognize(cg).text
-            DispatchQueue.main.async { self?.finish(text) }
+            // The plane comes back once the text is on the clipboard.
+            DispatchQueue.main.async { self?.finish(text); self?.dot.land(received: true) }
         }
         do { try task.run() } catch { busy = false; dot.land(received: false) }
     }

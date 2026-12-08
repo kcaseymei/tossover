@@ -70,6 +70,10 @@ TrayStore.markFetched(tray.dir)
 check(tray.isStale(now: t0.addingTimeInterval(200)), "fetched: new tray")
 tray.reopen(now: t0.addingTimeInterval(4000))
 check(!tray.isStale(now: t0.addingTimeInterval(4100)), "reopened: usable again")
+TrayStore.markHandedOff(tray.dir)
+check(tray.isStale(now: t0.addingTimeInterval(4110)), "handed off: new tray")
+tray.reopen(now: t0.addingTimeInterval(4200))
+check(!tray.isStale(now: t0.addingTimeInterval(4210)), "reopened after hand-off: usable again")
 
 // No window title
 var n = Capture(); n.app = "Finder"

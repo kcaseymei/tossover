@@ -81,25 +81,35 @@ final class FloatingDot: NSObject {
     private var grown = false
     private var flights = 0
 
-    /// A capture started: the paper plane flies off.
+    /// A capture started: the paper plane flies off. It stays away until the capture is handed off.
     func takeOff() {
-        guard let p = panel, let v = view else { return }
-        flights += 1
-        if !grown, p.isVisible {
-            grown = true
-            p.setFrame(p.frame.insetBy(dx: -Self.flightRoom, dy: -Self.flightRoom), display: true)
-        }
+        guard let v = view, !v.isFlying else { return }
+        grow(true)
         v.takeOff()
+        shrinkLater(after: 1.0)   // the plane is gone by then; don't keep a big window around while the card is up
     }
 
-    /// The capture ended: the plane comes back; when something was captured the dot also gives a small "got it" bump.
+    /// The plane comes back: the text is ready to paste (received), or the capture was cancelled.
     func land(received: Bool) {
-        view?.land(received: received)
+        guard let v = view, v.isFlying else { return }
+        grow(true)
+        v.land(received: received)
+        shrinkLater(after: 1.3)
+    }
+
+    private func grow(_ on: Bool) {
+        flights += 1
+        guard on != grown, let p = panel, p.isVisible || !on else { return }
+        grown = on
+        let d = on ? -Self.flightRoom : Self.flightRoom
+        p.setFrame(p.frame.insetBy(dx: d, dy: d), display: true)
+    }
+
+    private func shrinkLater(after s: TimeInterval) {
         let flight = flights
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            guard let self, self.flights == flight, self.grown, let p = self.panel else { return }
-            self.grown = false
-            p.setFrame(p.frame.insetBy(dx: Self.flightRoom, dy: Self.flightRoom), display: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + s) { [weak self] in
+            guard let self, self.flights == flight else { return }
+            self.grow(false)
         }
     }
 
@@ -226,6 +236,7 @@ final class DotView: NSView {
     private var hovering = false
     private var pressed = false
     private var flying = false
+    var isFlying: Bool { flying }
 
     private static let orange = NSColor(srgbRed: 0xf0 / 255, green: 0x8a / 255, blue: 0x52 / 255, alpha: 1).cgColor
     private static let rim = NSColor(white: 1, alpha: 0.22).cgColor
@@ -445,7 +456,7 @@ final class DotView: NSView {
             g.duration = 0.5
             plane.add(g, forKey: "fly")
         }
-        if received { bump() }
+        if received && was { bump() }   // only a capture that went out gets the "done" ring
     }
 
     private func setPlane(opacity: Float, _ t: CATransform3D) {

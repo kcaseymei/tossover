@@ -220,6 +220,12 @@ enum TrayStore {
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("fetched"))
     }
 
+    /// The user handed this tray to an agent (Hand to AI, or copied its hand-off line or text).
+    /// Like `fetched`, it makes the next capture start a new tray.
+    static func markHandedOff(_ dir: URL, at d: Date = Date()) {
+        try? ISO8601DateFormatter().string(from: d).write(to: dir.appendingPathComponent("handed-off"), atomically: true, encoding: .utf8)
+    }
+
     // MARK: search (read-only, for the MCP tool search_trays)
 
     struct SearchHit {
@@ -315,6 +321,7 @@ final class Tray {
     func capture(_ n: Int) -> Capture? { captures[n] }
     var file: URL { dir.appendingPathComponent(TrayStore.fileName) }
     var isFetched: Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("fetched").path) }
+    var isHandedOff: Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("handed-off").path) }
 
     /// A new tray, named after its first capture.
     init(first c: Capture, now: Date = Date()) {
@@ -335,9 +342,9 @@ final class Tray {
         dir = info.dir; meta = info.meta; text = t
     }
 
-    /// A capture now must start a new tray: an agent fetched this one, or it sat for 30 minutes.
+    /// A capture now must start a new tray: it was handed off, an agent fetched it, or it sat for 30 minutes.
     func isStale(now: Date = Date()) -> Bool {
-        isFetched || now.timeIntervalSince(meta.lastCapture) > TrayStore.idleLimit
+        isHandedOff || isFetched || now.timeIntervalSince(meta.lastCapture) > TrayStore.idleLimit
     }
 
     /// Where the screenshot of the next capture goes.
@@ -397,6 +404,7 @@ final class Tray {
     /// Reopened from the menu: captures go here again.
     func reopen(now: Date = Date()) {
         TrayStore.clearFetched(dir)
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent("handed-off"))
         meta.lastCapture = now
         save()
     }
