@@ -1,45 +1,84 @@
 # TossOver
 
-Mac menu-bar tool: box an area of the screen and get its text, or collect it into a tray for an agent.
+**Box anything on your screen and toss it over to your AI agent — text, screenshot, source link and your note, in one paste.**
 
-## Use
-- ⌘⇧2: box an area → text goes to the clipboard (Chinese layout tidied, Chinese punctuation fixed).
-- ⌘⇧1: box an area → it goes into the current tray with text, screenshot and source (app, window title, browser URL, a link that jumps to the passage, local file path).
-  - A card appears bottom-right at once; the first recognized line shows up as soon as recognition (in the background) is done. Click the line to edit the text.
-  - The card's note field has the keyboard: hold Right Option to dictate with Handy, or type. Return or Esc closes it; left alone it closes after 6 seconds and the keyboard returns to the app you were reading.
-  - The clipboard is filled automatically after every capture and note: by default one line asking the agent to read the tray file; the menu item 剪贴板放全文 switches it to the whole markdown.
-- One tray at a time. The next capture starts a new tray when an agent fetched the current one through MCP, when 30 minutes passed without a capture, or when you press ⌘⇧N instead (this takes ⌘⇧N away from other apps while TossOver runs: new folder in Finder, incognito window in Chrome).
-- Trays are named from the first source: `2026-12-07 · <page or window title>`, with `等 N 个来源` in the heading once there are several, or `<app> HH:mm` without a title. The tray window (menu: 打开收集盘) edits the title and the text and keeps 复制路径 / 复制全文 as a backup. Menu 上一盘 goes back to the previous tray.
-- Trays live in `~/TossOver/trays/<name>/`: `tray.md`, screenshots `1.png`, `2.png` …, `tray.json` (title and dates) and `fetched` (marker written by the MCP server). Nothing is deleted automatically. Baskets from the first version stay in `~/TossOver/baskets/`.
+TossOver is a small macOS menu-bar app for people who read articles, PDFs and apps and then hand material to Claude Code, Codex or a web chat. Instead of *screenshot → paste → explain where it came from*, you box the passage, optionally say or type a note, and paste one line.
 
-## MCP (for Claude Code and other agents)
-`build.sh` also builds `tossover-mcp` (stdio) inside the app. Register it once:
+[中文说明](README.zh-CN.md)
+
+## What it does
+
+- **⌘⇧1 — add to the tray.** Box an area. TossOver reads the text on your Mac (Apple Vision, many languages), saves the screenshot and records where it came from: app, window title, browser URL, a link that jumps back to the passage, or the local file path.
+- **A card for your note.** A small card appears bottom-right with the first recognized line. Its note field already has the keyboard, so you can type or use any dictation tool (macOS Dictation, [Handy](https://github.com/cjpais/Handy), …). Leave it alone and it closes after 6 seconds; the keyboard goes back to the app you were reading.
+- **The clipboard is ready.** After every capture the clipboard holds one line that asks the agent to read the tray file — or the full text, if you switch that on in the menu.
+- **One tray, started for you.** Captures collect in the current tray. A new tray starts when an agent fetched the current one, after 30 minutes without a capture, or when you press **⌘⇧N**. Trays are named after the first source and are never deleted automatically.
+- **⌘⇧2 — just the text.** Box an area and its text goes straight to the clipboard, with wrapped lines joined and lists kept.
+- **MCP server.** Agents can fetch the latest tray themselves, so you do not even paste.
+
+A tray is a plain markdown file:
+
+```markdown
+# 2026-12-07 · How to fix your entire life in 1 day
+
+## Item 1 · Google Chrome · How to fix your entire life in 1 day
+Source: https://example.com/life
+Jump to passage: https://example.com/life#:~:text=You%20are%20not%20where,who%20would%20be%20there
+Screenshot: /Users/you/TossOver/trays/2026-12-07 · How to fix your entire life in 1 day/1.png
+
+> You are not where you want to be because you are not the person who would be there.
+
+Note: use this as the opening quote
+
+## My request
+```
+
+## Install
+
+Requires macOS 13 or later.
+
+**Build from source** (needs the Xcode command line tools: `xcode-select --install`):
+
+```bash
+git clone https://github.com/kcaseymei/tossover.git && cd tossover && ./build.sh
+```
+
+This builds `~/Applications/TossOver.app` and starts it. Look for the paper-plane icon in the menu bar.
+
+Without a signing certificate the app is signed ad hoc, and macOS asks for Screen Recording again after each rebuild. To avoid that, create a self-signed code signing certificate in Keychain Access and pass its name: `TOSSOVER_SIGN_IDENTITY="My Cert" ./build.sh`.
+
+## Permissions
+
+| Permission | Needed for | When |
+|---|---|---|
+| Screen Recording | capturing the area you box | required; TossOver explains it on first launch |
+| Automation (per browser) | reading the page URL | asked the first time you capture in a browser |
+| Accessibility | file path of PDFs, Word documents and others | optional, from the menu |
+
+Text recognition runs on your Mac. Captures stay in `~/TossOver/trays`; TossOver sends nothing anywhere.
+
+## Use it with an agent
+
+**Paste.** After a capture, paste into Claude Code or Codex: the line points at the tray file, and the agent reads the text and the screenshots.
+
+**MCP.** Register the bundled server once, then ask the agent to "get my latest TossOver tray":
 
 ```bash
 claude mcp add --scope user tossover -- "$HOME/Applications/TossOver.app/Contents/MacOS/tossover-mcp"
 ```
 
-Tools: `list_trays`, `get_tray` (latest or by name; returns the markdown and the screenshot paths, and marks the tray as fetched unless `mark_fetched` is false), `mark_tray_fetched`. The server only reads `~/TossOver/trays` and writes the `fetched` marker; it never deletes.
+Tools: `list_trays`, `get_tray` (marks the tray as fetched, so your next capture starts a new one), `mark_tray_fetched`. The server only reads `~/TossOver/trays`; it never deletes.
 
-## Build
-`./test.sh` checks the tray model (naming, markdown, new-tray rules) without the screen. `TOSSOVER_DEMO=1` shows the card with a made-up capture and `TOSSOVER_ROOT=<folder>` moves the trays folder (both for development).
+## Good to know
 
-`./build.sh` compiles into `~/Applications/TossOver.app`, signs it with the local "TextGrab Local Signing" certificate (so Screen Recording permission survives rebuilds) and restarts it.
+- The interface is in Chinese or English, following your system language; change it in the menu under 语言 / Language.
+- ⌘⇧N is a global shortcut: while TossOver runs, other apps do not receive it (new folder in Finder, incognito window in Chrome).
+- Jump links (`#:~:text=`) work in Chrome, Edge, Safari and other browsers that support text fragments.
+- OCR cannot read keyboard symbols such as ⌘ and may miss a list number; the screenshot is always there for the agent to check.
 
-## Permissions
-- Screen Recording: required.
-- Automation (per browser, asked on first use): browser URL.
-- Accessibility (menu: 允许读取本地文件路径…): file path for Preview, Word, VS Code and others. Optional.
+## Development
 
-## Status (2026-12-07)
-- Positioning (Casey, 2026-12-07): portfolio + personal use. Free and open source later; no paid version unless two weeks of own use and ~10 testers show steady weekly use.
-- Target users: people who read, watch and research and hand material to agents — not developer bug reports (crowded: ScreenClip, ClipFix, PromptShot, ContextClip).
-- Done: OCR + layout tidy, Chinese punctuation, start at login, stable signing, source detection.
-- Done 2026-12-07 (v0.2): capture card with note field, single tray with automatic clipboard, automatic new tray (fetched / 30 min / ⌘⇧N), automatic naming, 上一盘, MCP server.
-- Checked without the real screen: tray model (`./test.sh`), card appearance and automatic close with a made-up capture, same tray reused and new tray after a fetch, MCP tools by hand and from a real Claude Code client.
-- Confirmed by Casey on the real screen (2026-12-07): ⌘⇧1 capture into the tray, the card with the first recognized line, Handy dictation into the card's note field, editing the text from the card, browser URL in Chrome, heading gaining `等 N 个来源`, pasting the path line into Claude Code, the jump link highlighting the passage in Chrome (after the safe-stretch fix), a new Claude Code session fetching the latest tray through MCP (the tray got its `fetched` marker) and the next capture starting a new tray, ⌘⇧N starting a new tray, the keyboard returning to the app being read after the card closes.
-- Known limits: the folder keeps the name from the first capture (only the heading gains `等 N 个来源`), so a path already pasted stays valid; renaming the title in the tray window does rename the folder. A block edited by hand in the tray window can no longer be changed from the card.
-- Trays are not written into kici-wiki automatically: Kici rules forbid automatic capture; save to Kici on request.
-- Renamed TextGrab → 茶虫 (a mishearing of “查重”) → TossOver on 2026-12-07 ("Text Grab" exists on Windows; TossOver had no app or repo of the same name when checked; trademark and domain not checked). The bundle id stays `local.casey.textgrab` and the signing certificate keeps its old name, so granted permissions carry over.
-- Ideas not started: built-in voice input (Swift rewrite of what Handy does), on-device summary button, continuous subtitle capture, custom hotkeys, multiple named trays, video notes, permission onboarding.
-- License: none yet (all rights reserved). Decide before making the repo public.
+`./test.sh` checks the tray model, the text layout and the jump links without the screen. Working notes are in [docs/dev-notes.md](docs/dev-notes.md).
+
+## License
+
+[MIT](LICENSE)

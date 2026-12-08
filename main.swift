@@ -32,23 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: "paperplane", accessibilityDescription: "TossOver")
         statusItem.button?.image?.isTemplate = true
         statusItem.button?.imagePosition = .imageLeft
-        let menu = NSMenu()
-        menu.addItem(withTitle: "框选识别文字  ⌘⇧2", action: #selector(grab), keyEquivalent: "")
-        menu.addItem(withTitle: "框选放进收集盘  ⌘⇧1", action: #selector(grabToBasket), keyEquivalent: "")
-        menu.addItem(withTitle: "框选放进新的一盘  ⌘⇧N", action: #selector(grabToNewTray), keyEquivalent: "")
-        openItem = menu.addItem(withTitle: "打开收集盘", action: #selector(openBasket), keyEquivalent: "")
-        previousItem = menu.addItem(withTitle: "上一盘", action: #selector(reopenPrevious), keyEquivalent: "")
-        menu.addItem(.separator())
-        fullTextItem = menu.addItem(withTitle: "剪贴板放全文（不勾 = 放托盘文件路径）", action: #selector(toggleFullText), keyEquivalent: "")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "允许读取本地文件路径…", action: #selector(askAccessibility), keyEquivalent: "")
-        loginItem = menu.addItem(withTitle: "开机自动启动", action: #selector(toggleLogin), keyEquivalent: "")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 TossOver", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) { item.target = self }
-        menu.delegate = self
-        menu.autoenablesItems = false
-        statusItem.menu = menu
+        buildMenu()
         registerHotKey()
         card.onChange = { [weak self] in self?.trayWindow.reload() }
         // The note is final when the card closes: refresh the hand-off text then. (Not on every
@@ -69,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let wantsLogin = UserDefaults.standard.object(forKey: "wantsLogin") as? Bool ?? true
         if !demo && wantsLogin && SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
         refreshLoginItem()
+        if !demo && !CGPreflightScreenCaptureAccess() { DispatchQueue.main.async { self.showGuide() } }
         if demo {
             var s = CaptureSource()
             s.app = "Google Chrome"; s.windowTitle = "How to fix your entire life in 1 day"
@@ -87,6 +72,84 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Builds the menu in the current language (again after a language change).
+    func buildMenu() {
+        let menu = NSMenu()
+        menu.addItem(withTitle: L("框选识别文字  ⌘⇧2", "Box → copy text  ⌘⇧2"), action: #selector(grab), keyEquivalent: "")
+        menu.addItem(withTitle: L("框选放进收集盘  ⌘⇧1", "Box → add to tray  ⌘⇧1"), action: #selector(grabToBasket), keyEquivalent: "")
+        menu.addItem(withTitle: L("框选放进新的一盘  ⌘⇧N", "Box → start a new tray  ⌘⇧N"), action: #selector(grabToNewTray), keyEquivalent: "")
+        openItem = menu.addItem(withTitle: "", action: #selector(openBasket), keyEquivalent: "")
+        previousItem = menu.addItem(withTitle: "", action: #selector(reopenPrevious), keyEquivalent: "")
+        menu.addItem(.separator())
+        fullTextItem = menu.addItem(withTitle: L("剪贴板放全文（不勾 = 放托盘文件路径）", "Clipboard gets the full text (off = the tray file path)"), action: #selector(toggleFullText), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: L("使用说明和权限…", "How to use and permissions…"), action: #selector(showGuide), keyEquivalent: "")
+        menu.addItem(withTitle: L("允许读取本地文件路径…", "Allow reading local file paths…"), action: #selector(askAccessibility), keyEquivalent: "")
+        loginItem = menu.addItem(withTitle: L("开机自动启动", "Start at login"), action: #selector(toggleLogin), keyEquivalent: "")
+        let langItem = menu.addItem(withTitle: "语言 / Language", action: nil, keyEquivalent: "")
+        let langMenu = NSMenu()
+        let choice = UserDefaults.standard.string(forKey: "language") ?? "auto"
+        for (key, title) in [("auto", L("跟随系统", "Follow the system")), ("zh", "中文"), ("en", "English")] {
+            let item = langMenu.addItem(withTitle: title, action: #selector(setLanguage(_:)), keyEquivalent: "")
+            item.representedObject = key
+            item.target = self
+            item.state = key == choice ? .on : .off
+        }
+        langItem.submenu = langMenu
+        menu.addItem(.separator())
+        menu.addItem(withTitle: L("退出 TossOver", "Quit TossOver"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) { item.target = self }
+        menu.delegate = self
+        menu.autoenablesItems = false
+        statusItem.menu = menu
+        if loginItem != nil { refreshLoginItem() }
+    }
+
+    @objc func setLanguage(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(sender.representedObject as? String ?? "auto", forKey: "language")
+        card.reset()
+        trayWindow.reset()
+        buildMenu()
+    }
+
+    /// What the shortcuts do and which permissions macOS will ask for. Shown on first launch
+    /// (while Screen Recording is not granted yet) and from the menu.
+    @objc func showGuide() {
+        let granted = CGPreflightScreenCaptureAccess()
+        let alert = NSAlert()
+        alert.messageText = L("TossOver 怎么用", "How TossOver works")
+        alert.informativeText = L("""
+            ⌘⇧1  框选一块屏幕 → 文字、截图和来源放进收集盘，右下角的卡片可以写批注（打字或语音输入）。剪贴板里会自动放好一行，粘贴给 Claude Code 等 agent 即可。
+            ⌘⇧2  框选一块屏幕 → 只把文字复制到剪贴板。
+            ⌘⇧N  同 ⌘⇧1，但新开一盘。
+
+            需要的权限：
+            • 屏幕录制（必须）：用来截取你框选的区域。\(granted ? "已允许。" : "还没允许：点下面的按钮，在系统设置里打开 TossOver，然后重新启动它。")
+            • 自动化（第一次在浏览器里截取时询问）：读取当前网页的网址。
+            • 辅助功能（可选，菜单里开启）：读取 PDF、Word 等文档的文件路径。
+
+            文字识别在本机完成，内容只保存在 ~/TossOver/trays。
+            """, """
+            ⌘⇧1  Box part of the screen → its text, a screenshot and the source go into the tray; the card bottom-right takes a note (typed or dictated). The clipboard gets one line to paste into Claude Code or another agent.
+            ⌘⇧2  Box part of the screen → only copy the text.
+            ⌘⇧N  Like ⌘⇧1, but starts a new tray.
+
+            Permissions:
+            • Screen Recording (required): to capture the area you box. \(granted ? "Granted." : "Not granted yet: use the button below, turn TossOver on in System Settings, then start it again.")
+            • Automation (asked the first time you capture in a browser): to read the page URL.
+            • Accessibility (optional, from the menu): to read the file path of PDFs, Word documents and others.
+
+            Text recognition runs on this Mac; everything stays in ~/TossOver/trays.
+            """)
+        alert.addButton(withTitle: L("好", "OK"))
+        if !granted { alert.addButton(withTitle: L("打开系统设置", "Open System Settings")) }
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertSecondButtonReturn {
+            CGRequestScreenCaptureAccess()
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+        }
+    }
+
     var loginItem: NSMenuItem!
 
     @objc func toggleLogin() {
@@ -94,7 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             if s.status == .enabled { try s.unregister() } else { try s.register() }
             UserDefaults.standard.set(s.status == .enabled, forKey: "wantsLogin")
-        } catch { flash("设置失败") }
+        } catch { flash(L("设置失败", "Could not change it")) }
         refreshLoginItem()
     }
 
@@ -137,13 +200,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func copyPath() {
         guard let tray else { return }
         setClipboard(TrayStore.handoffLine(tray.file))
-        trayWindow.flash("已复制路径")
+        trayWindow.flash(L("已复制路径", "path copied"))
     }
 
     func copyAll() {
         guard let tray else { return }
         setClipboard(tray.text)
-        trayWindow.flash("已复制全文")
+        trayWindow.flash(L("已复制全文", "text copied"))
     }
 
     func setClipboard(_ s: String) {
@@ -192,17 +255,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         func short(_ t: String) -> String { t.count > 36 ? String(t.prefix(36)) + "…" : t }
         // Name the current tray, so it is clear which one captures go into.
         if let t = tray, !forceNewTray {
-            let startsNew = t.isStale() ? "（下次截取开新盘）" : ""
-            openItem.title = "打开收集盘：\(short(t.meta.title)) · \(t.meta.count) 段\(startsNew)"
+            let startsNew = t.isStale() ? L("（下次截取开新盘）", " (next capture starts a new one)") : ""
+            openItem.title = L("打开收集盘：\(short(t.meta.title)) · \(t.meta.count) 段", "Open tray: \(short(t.meta.title)) · \(t.meta.count) items") + startsNew
         } else {
-            openItem.title = "打开收集盘（空，下次截取开新盘）"
+            openItem.title = L("打开收集盘（空，下次截取开新盘）", "Open tray (empty; the next capture starts a new one)")
         }
         if let p = previousTray {
             let name = short(p.meta.title)
-            previousItem.title = "上一盘：\(name) · \(p.meta.count) 段"
+            previousItem.title = L("上一盘：\(name) · \(p.meta.count) 段", "Previous tray: \(name) · \(p.meta.count) items")
             previousItem.isEnabled = true
         } else {
-            previousItem.title = "上一盘"
+            previousItem.title = L("上一盘", "Previous tray")
             previousItem.isEnabled = false
         }
     }
@@ -216,7 +279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func askAccessibility() {
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if AXIsProcessTrustedWithOptions(opts) { flash("已允许") }
+        if AXIsProcessTrustedWithOptions(opts) { flash(L("已允许", "Allowed")) }
     }
 
     /// Like grab(), but the capture goes into the tray with its screenshot and source.
@@ -319,9 +382,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func finish(_ text: String) {
-        if text.isEmpty { flash("没认出文字"); NSSound.beep(); return }
+        if text.isEmpty { flash(L("没认出文字", "No text found")); NSSound.beep(); return }
         setClipboard(text)
-        flash("已复制 \(text.count) 字")
+        flash(L("已复制 \(text.count) 字", "Copied \(text.count) characters"))
     }
 
     // Briefly show the result in the menu bar instead of needing notification permission.

@@ -31,7 +31,7 @@ final class CardPanel: EditKeysPanel {
 final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     static let width: CGFloat = 380
     static let idle: TimeInterval = 6          // nothing happening, or since the last change
-    static let pendingText = "（正在识别…）"     // shown until the recognized text arrives
+    static var pendingText: String { L("（正在识别…）", "(Recognizing…)") }   // shown until the recognized text arrives
     static let afterSpeaking: TimeInterval = 8 // Option released: Handy still has to transcribe and paste
 
     var onChange: (() -> Void)?   // the tray text changed
@@ -62,7 +62,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         self.tray = tray
         if let p = previousApp, p.processIdentifier != ProcessInfo.processInfo.processIdentifier { self.previousApp = p }
         // Says which tray it went into, and whether that tray was just started.
-        header.stringValue = (isNewTray ? "新开一盘 · 材料 1 · " : "材料 \(c.n) · 放进 ") + tray.meta.title
+        header.stringValue = (isNewTray ? L("新开一盘 · 材料 1 · ", "New tray · item 1 · ") : L("材料 \(c.n) · 放进 ", "Item \(c.n) · added to ")) + tray.meta.title
         editor.string = c.text
         setFirstLine()
         editorScroll.isHidden = true
@@ -80,6 +80,9 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     @objc func done() { close(returnFocus: true) }
+
+    /// After a language change: build the card again next time.
+    func reset() { close(returnFocus: false); panel = nil }
 
     /// The recognized text arrived for capture n: show it and give Casey the full time to look at it.
     func textArrived(_ n: Int, in tray: Tray) {
@@ -165,7 +168,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     private func setFirstLine() {
         let line = (tray?.capture(n)?.text ?? "").components(separatedBy: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        firstLine.title = line ?? "（没认出文字，点这里补）"
+        firstLine.title = line ?? L("（没认出文字，点这里补）", "(No text recognized; click to type it)")
     }
 
     // MARK: view
@@ -204,7 +207,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         header.textColor = .secondaryLabelColor
         header.lineBreakMode = .byTruncatingTail
         header.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let doneButton = NSButton(title: "收起", target: self, action: #selector(done))
+        let doneButton = NSButton(title: L("收起", "Done"), target: self, action: #selector(done))
         doneButton.bezelStyle = .inline
         doneButton.controlSize = .small
         let top = NSStackView(views: [header, NSView(), doneButton])
@@ -215,7 +218,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         firstLine.alignment = .left
         firstLine.font = .systemFont(ofSize: 13, weight: .medium)
         firstLine.lineBreakMode = .byTruncatingTail
-        firstLine.toolTip = "点一下改识别出的文字"
+        firstLine.toolTip = L("点一下改识别出的文字", "Click to edit the recognized text")
         firstLine.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         editorScroll = NSTextView.scrollableTextView()
@@ -230,7 +233,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         editorScroll.heightAnchor.constraint(equalToConstant: 150).isActive = true
 
         note = NSTextField(string: "")
-        note.placeholderString = "批注：按住右 Option 说，或直接打字；回车收起"
+        note.placeholderString = L("批注：直接打字或用语音输入；回车收起", "Note: type or dictate; Return to close")
         note.font = .systemFont(ofSize: 13)
         note.delegate = self
         note.cell?.wraps = true

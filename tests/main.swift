@@ -1,6 +1,7 @@
 // Checks for the tray model (naming, markdown, new-tray rules). Run with ./test.sh
 import Foundation
 
+Lang.forced = "zh"
 var failures = 0
 func check(_ ok: Bool, _ what: String, line: Int = #line) {
     if ok { print("ok   \(what)") } else { failures += 1; print("FAIL \(what)  (line \(line))") }
@@ -116,6 +117,17 @@ let zh = "- 卡片出现慢：原来要等文字识别和查浏览器网址都�
 check(SourceFinder.jumpLink("https://a.b/c", text: zh)?.removingPercentEncoding == "https://a.b/c#:~:text=卡片出现慢,告诉我想要几秒", "chinese stretches: \(SourceFinder.jumpLink("https://a.b/c", text: zh)?.removingPercentEncoding ?? "nil")")
 check(SourceFinder.jumpLink("https://a.b/c#top", text: "Only three words here")?.hasSuffix("#top:~:text=Only%20three%20words%20here") == true, "short text: start only, existing # kept")
 check(SourceFinder.jumpLink("https://a.b/c", text: "it's") == nil, "nothing safe: no link")
+
+// English interface
+Lang.forced = "en"
+let en = Tray(first: p, now: t0)
+en.add(p, now: t0); en.modify(1) { $0.note = "key point" }
+var q = a; q.windowTitle = "Other page"; en.add(q, now: t0)
+check(en.meta.title == "\(day) · paper.pdf and 1 more", "english title: \(en.meta.title)")
+check(en.text.contains("## Item 1 · Preview · paper.pdf\nFile: /tmp/paper.pdf\nScreenshot: ") && en.text.contains("Note: key point\n\n## Item 2") && en.text.hasSuffix("Note:\n\n## My request\n"), "english tray layout")
+Lang.forced = "zh"
+en.add(p, now: t0)
+check(en.text.hasSuffix("批注：\n\n## My request\n"), "a tray keeps its last section when the language changes")
 
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

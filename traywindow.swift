@@ -23,7 +23,7 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
         titleField.stringValue = tray?.meta.title ?? ""
         titleField.isEnabled = tray != nil
         textView.isEditable = tray != nil
-        let new = tray?.text ?? "盘里还没有材料。按 ⌘⇧1 框选第一段。"
+        let new = tray?.text ?? L("盘里还没有材料。按 ⌘⇧1 框选第一段。", "The tray is empty. Press ⌘⇧1 and box the first passage.")
         if textView.string != new {
             let sel = textView.selectedRange()
             textView.string = new
@@ -34,12 +34,12 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
     }
 
     func flash(_ msg: String) {
-        panel?.title = "收集盘 · " + msg
+        panel?.title = L("收集盘 · ", "Tray · ") + msg
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.updateTitle() }
     }
 
     private func updateTitle() {
-        panel?.title = tray.map { "收集盘 · \($0.meta.count) 段" } ?? "收集盘"
+        panel?.title = tray.map { L("收集盘 · \($0.meta.count) 段", "Tray · \($0.meta.count) items") } ?? L("收集盘", "Tray")
     }
 
     // MARK: edits
@@ -70,6 +70,9 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
     @objc private func newTray() { flush(); onNewTray?() }
     @objc private func openFolder() { NSWorkspace.shared.open(tray?.dir ?? TrayStore.root) }
 
+    /// After a language change: build the window again next time.
+    func reset() { flush(); panel?.close(); panel = nil }
+
     // MARK: window
 
     func show() {
@@ -94,7 +97,7 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
         if !panel.setFrameUsingName("TossOverBasket") { panel.center() }
 
         titleField = NSTextField(string: "")
-        titleField.placeholderString = "这一盘的名字（留空则自动取名）"
+        titleField.placeholderString = L("这一盘的名字（留空则自动取名）", "Name of this tray (empty = automatic)")
         titleField.font = .systemFont(ofSize: 13, weight: .semibold)
         titleField.delegate = self
         titleField.lineBreakMode = .byTruncatingTail
@@ -114,15 +117,15 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
             b.bezelStyle = .rounded
             return b
         }
-        let copyPathButton = button("复制路径（给 Claude Code / Codex）", #selector(copyPath))
+        let copyPathButton = button(L("复制路径（给 Claude Code / Codex）", "Copy path (for Claude Code / Codex)"), #selector(copyPath))
         copyPathButton.keyEquivalent = "\r"
         copyPathButton.keyEquivalentModifierMask = [.command]
         let bar = NSStackView(views: [
             copyPathButton,
-            button("复制全文（给网页版）", #selector(copyAll)),
+            button(L("复制全文（给网页版）", "Copy all text (for web chats)"), #selector(copyAll)),
             NSView(),
-            button("新开一盘", #selector(newTray)),
-            button("打开文件夹", #selector(openFolder)),
+            button(L("新开一盘", "New tray"), #selector(newTray)),
+            button(L("打开文件夹", "Open folder"), #selector(openFolder)),
         ])
         bar.orientation = .horizontal
         bar.spacing = 8

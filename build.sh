@@ -15,15 +15,23 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
   <key>CFBundleDisplayName</key><string>TossOver</string>
   <key>CFBundleExecutable</key><string>TossOver</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2</string>
+  <key>CFBundleShortVersionString</key><string>0.3</string>
   <key>LSUIElement</key><true/>
-  <key>NSAppleEventsUsageDescription</key><string>读取浏览器当前标签页的网址，写进收集篮的来源。</string>
+  <key>NSAppleEventsUsageDescription</key><string>TossOver reads the URL of the current browser tab to record where a capture came from. 读取浏览器当前标签页的网址，记录截取的来源。</string>
 </dict></plist>
 EOF
 # The MCP server for agents lives next to the app binary (see README, "MCP").
 swiftc -O mcp/main.swift tray.swift -o "$APP/Contents/MacOS/tossover-mcp"
-codesign --force --sign "TextGrab Local Signing" "$APP/Contents/MacOS/tossover-mcp"
-codesign --force --sign "TextGrab Local Signing" "$APP"
+# Sign with a stable certificate when there is one, so macOS keeps the granted permissions
+# across rebuilds: TOSSOVER_SIGN_IDENTITY, or a keychain certificate named "TextGrab Local Signing".
+# Without one the app is signed ad hoc ("-"): it runs, but macOS asks for Screen Recording again after each rebuild.
+IDENTITY="${TOSSOVER_SIGN_IDENTITY:-TextGrab Local Signing}"
+if ! security find-identity -p codesigning 2>/dev/null | grep -q "\"$IDENTITY\""; then
+  echo "No signing certificate named \"$IDENTITY\": signing ad hoc."
+  IDENTITY="-"
+fi
+codesign --force --sign "$IDENTITY" "$APP/Contents/MacOS/tossover-mcp"
+codesign --force --sign "$IDENTITY" "$APP"
 pkill -x TextGrab 2>/dev/null || true
 pkill -x Chachong 2>/dev/null || true
 pkill -x TossOver 2>/dev/null || true

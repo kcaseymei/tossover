@@ -7,6 +7,19 @@
 //                                    /fetched   present once an agent fetched the tray through MCP
 import Foundation
 
+/// Interface language: Chinese or English. Follows the system unless the menu sets it
+/// (UserDefaults "language": auto / zh / en).
+enum Lang {
+    static var forced: String?   // tests
+    static var isChinese: Bool {
+        let choice = forced ?? UserDefaults.standard.string(forKey: "language") ?? "auto"
+        if choice == "zh" { return true }
+        if choice == "en" { return false }
+        return (Locale.preferredLanguages.first ?? "en").hasPrefix("zh")
+    }
+}
+func L(_ zh: String, _ en: String) -> String { Lang.isChinese ? zh : en }
+
 struct Capture {
     var n = 0
     var app = ""
@@ -44,7 +57,9 @@ struct TrayInfo {
 
 enum TrayStore {
     static let fileName = "tray.md"
-    static let askHeading = "## 我的要求"
+    /// The last section of a tray. A tray keeps the language it was started in.
+    static var askHeading: String { L("## 我的要求", "## My request") }
+    static let askHeadings = ["## 我的要求", "## My request"]
     static let idleLimit: TimeInterval = 30 * 60
 
     /// TOSSOVER_ROOT overrides the folder (tests).
@@ -72,7 +87,7 @@ enum TrayStore {
     static func baseTitle(_ c: Capture, at d: Date) -> String {
         let t = cleanTitle(c.windowTitle)
         if !t.isEmpty { return t }
-        return "\(c.app.isEmpty ? "未知来源" : c.app) \(fmt("HH:mm", d))"
+        return "\(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app) \(fmt("HH:mm", d))"
     }
 
     /// App + window title: known the moment a capture is made (URL and file path arrive later).
@@ -81,7 +96,7 @@ enum TrayStore {
     /// "2026-12-07 · How to fix your entire life in 1 day 等 3 个来源"
     static func autoTitle(_ m: TrayMeta) -> String {
         var t = "\(day(m.created)) · \(m.baseTitle)"
-        if m.sources.count > 1 { t += " 等 \(m.sources.count) 个来源" }
+        if m.sources.count > 1 { t += L(" 等 \(m.sources.count) 个来源", " and \(m.sources.count - 1) more") }
         return t
     }
 
@@ -103,21 +118,21 @@ enum TrayStore {
     // MARK: markdown
 
     static func render(_ c: Capture) -> String {
-        var head = "## 材料 \(c.n) · \(c.app.isEmpty ? "未知来源" : c.app)"
+        var head = "## \(L("材料", "Item")) \(c.n) · \(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app)"
         if !c.windowTitle.isEmpty { head += " · \(c.windowTitle)" }
         var lines = [head]
-        if let u = c.url { lines.append("来源：\(u)") }
-        if let j = c.jumpLink { lines.append("跳到原文：\(j)") }
-        if let f = c.filePath { lines.append("文件：\(f)") }
-        lines.append("截图：\(c.shot)")
+        if let u = c.url { lines.append(L("来源：", "Source: ") + u) }
+        if let j = c.jumpLink { lines.append(L("跳到原文：", "Jump to passage: ") + j) }
+        if let f = c.filePath { lines.append(L("文件：", "File: ") + f) }
+        lines.append(L("截图：", "Screenshot: ") + c.shot)
         lines.append("")
         if c.text.isEmpty {
-            lines.append("> （没认出文字，请看截图）")
+            lines.append(L("> （没认出文字，请看截图）", "> (No text recognized; see the screenshot)"))
         } else {
             lines += c.text.components(separatedBy: "\n").map { $0.isEmpty ? ">" : "> " + $0 }
         }
         lines.append("")
-        lines.append("批注：" + c.note.trimmingCharacters(in: .whitespacesAndNewlines))
+        lines.append((L("批注：", "Note: ") + c.note.trimmingCharacters(in: .whitespacesAndNewlines)).trimmingCharacters(in: .whitespaces))
         return lines.joined(separator: "\n")
     }
 
@@ -134,8 +149,8 @@ enum TrayStore {
     /// New material goes above "## 我的要求".
     static func insertBeforeAsk(_ text: String, _ block: String) -> String {
         let s = text as NSString
-        let r = s.range(of: "\n" + askHeading)
-        let at = r.location == NSNotFound ? s.length : r.location
+        let found = askHeadings.map { s.range(of: "\n" + $0).location }.filter { $0 != NSNotFound }.min()
+        let at = found ?? s.length
         var before = s.substring(to: at)
         while before.hasSuffix("\n") { before.removeLast() }
         let after = s.substring(from: at)
@@ -143,7 +158,7 @@ enum TrayStore {
     }
 
     static func handoffLine(_ file: URL) -> String {
-        "请读这个材料盘，里面每段材料的截图路径也一并看一下：\(file.path)"
+        L("请读这个材料盘，里面每段材料的截图路径也一并看一下：", "Please read this tray, and look at each item's screenshot too: ") + file.path
     }
 
     // MARK: disk

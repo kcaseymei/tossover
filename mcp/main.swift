@@ -14,7 +14,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "get_tray",
-        "description": "Get one TossOver tray: its markdown (quoted source text, source app/URL/file, the user's notes under 批注：, and the user's request under ## 我的要求) plus the absolute paths of the screenshots. Read the screenshot files when the text alone is not enough. Without a name it returns the latest tray. By default the tray is marked as fetched, so the user's next capture starts a new tray.",
+        "description": "Get one TossOver tray: its markdown (quoted source text, source app/URL/file, the user's notes on the 批注： / Note: lines, and the user's request under the last heading, ## 我的要求 / ## My request) plus the absolute paths of the screenshots. Read the screenshot files when the text alone is not enough. Without a name it returns the latest tray. By default the tray is marked as fetched, so the user's next capture starts a new tray.",
         "inputSchema": [
             "type": "object",
             "properties": [
