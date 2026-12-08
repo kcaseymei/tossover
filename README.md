@@ -26,7 +26,7 @@ Just need the words? **⌘⇧2** copies the text of any box, with no tray and no
 - **Floating button.** A small round button stays at the edge of the screen. Click it to pick a capture (for AI, copy text, or into a new tray) or open the current tray; drag it anywhere, and it remembers the spot. It reacts a little: on hover it grows and the paper plane lifts and bobs; a click pulls the plane back like a slingshot; while you box, the plane shoots off with a dashed trail, and it glides back in with a small orange ring once the strip closes and the hand-off is ready to paste (no motion when *Reduce motion* is on). Hide or show it in Settings.
 - **Charts and formulas are flagged.** When a box holds little text spread over a large area (a chart, diagram, table image), no text at all (a formula), or text Vision could barely read, the capture gets a "⚠ Read the screenshot for this one" line, and `get_tray` lists it, so the agent looks at the picture instead of trusting the text.
 - **The clipboard is ready.** After every capture the clipboard holds one line that asks the agent to read the tray file — or the full text, if you switch that on in Settings.
-- **One tray, started for you.** Captures collect in the current tray until you hand it off. A new tray starts after you press **Hand to AI** (or copy the tray's hand-off line or text from the tray window), when an agent fetched the current one, after 30 minutes without a capture, or when you press **⌘⇧N**. Trays are named after the first source.
+- **One tray, started for you.** Captures collect in the current tray until you hand it off. A new tray starts after you press **Hand to AI** (or copy the tray's hand-off line or text from the tray window), when an agent fetched the current one, after 30 minutes without a capture, or when you press **⌘⇧N**. If your next capture after a hand-off comes from the same page, PDF or window, it carries on in that tray instead, and the hand-off line tells the agent which items are new ("items 1–3 were handed off before; work on item 4 onward"). Trays are named after the first source.
 - **Old trays are cleaned up, your way.** Trays live only on your Mac, in `~/TossOver/trays`, one folder each (`tray.md` holds the text). By default, screenshots go to the Trash after 30 days (the text stays, so agents can still search it) and whole trays after a year. Settings → Trays lets you pick other times or keep everything, and says under each choice what you lose. The tray in use is never touched, and nothing is deleted outright: drag things back from the Trash until you empty it.
 - **Settings.** *Settings…* (⌘,) in the menu, or on the floating button: start at login, floating button, language, what the clipboard gets, old-tray cleanup and the shortcuts.
 - **One-click connect.** *Connect to an agent…* in the menu links Claude Code, Codex or Cursor, so the agent fetches your trays and searches old ones itself.
@@ -55,7 +55,7 @@ Requires macOS 13 or later, on an Apple silicon or Intel Mac.
 
 **Download**
 
-1. Download `TossOver-0.6.0.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
+1. Download `TossOver-0.6.1.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
 2. Move `TossOver.app` into your Applications folder and open it.
 3. macOS blocks it the first time, because the app is not notarized by Apple. Click **Done** (not Move to Trash), then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (On macOS 14 and earlier you can also right-click the app and choose Open.)
 4. TossOver explains the Screen Recording permission. Turn it on, then start TossOver again. Look for the paper-plane icon in the menu bar.
@@ -97,7 +97,7 @@ Move TossOver into Applications before connecting: a freshly downloaded app runs
 Tools:
 
 - `list_trays` — recent trays with their capture counts.
-- `get_tray` — one tray's markdown and screenshot paths; marks it as fetched, so your next capture starts a new tray (`mark_fetched: false` only peeks).
+- `get_tray` — one tray's markdown and screenshot paths; marks it as fetched, so your next capture starts a new tray unless it comes from the same page or file (`mark_fetched: false` only peeks). When a tray went on after a hand-off, it says which items are new.
 - `search_trays` — search every tray, old ones included, for a word or phrase (case-insensitive). Each hit gives the tray, date, capture number, source and a snippet. Read-only.
 - `mark_tray_fetched` — mark a tray as done without reading it.
 
