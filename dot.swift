@@ -76,10 +76,35 @@ final class FloatingDot: NSObject {
 
     private var view: DotView?
 
+    /// Extra room around the window while the plane is out, so it can fly well clear of the dot.
+    static let flightRoom: CGFloat = 70
+    private var grown = false
+    private var flights = 0
+
     /// A capture started: the paper plane flies off.
-    func takeOff() { view?.takeOff() }
+    func takeOff() {
+        guard let p = panel, let v = view else { return }
+        flights += 1
+        if !grown, p.isVisible {
+            grown = true
+            p.setFrame(p.frame.insetBy(dx: -Self.flightRoom, dy: -Self.flightRoom), display: true)
+        }
+        v.takeOff()
+    }
+
     /// The capture ended: the plane comes back; when something was captured the dot also gives a small "got it" bump.
-    func land(received: Bool) { view?.land(received: received) }
+    func land(received: Bool) {
+        view?.land(received: received)
+        let flight = flights
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self, self.flights == flight, self.grown, let p = self.panel else { return }
+            self.grown = false
+            p.setFrame(p.frame.insetBy(dx: Self.flightRoom, dy: Self.flightRoom), display: true)
+        }
+    }
+
+    /// The window's resting origin (without the flight room), for saving after a drag.
+    fileprivate func restingOrigin(_ o: NSPoint) -> NSPoint { grown ? NSPoint(x: o.x + Self.flightRoom, y: o.y + Self.flightRoom) : o }
 
     private func build() {
         let f = Self.frameSize
@@ -96,6 +121,7 @@ final class FloatingDot: NSObject {
 
         let v = DotView(frame: NSRect(x: 0, y: 0, width: f, height: f), disc: Self.size)
         let hit = DotHitView(frame: NSRect(x: Self.pad, y: Self.pad, width: Self.size, height: Self.size))
+        hit.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]   // stays centered when the window grows
         hit.dot = self
         hit.look = v
         hit.toolTip = L("TossOver：点一下选择框选方式，拖动可以挪位置", "TossOver: click to choose how to capture, drag to move")
@@ -176,7 +202,7 @@ private final class DotHitView: NSView {
         guard let w = window else { return }
         look?.press(false)
         if dragged {
-            let fitted = FloatingDot.fit(w.frame.origin, screens: NSScreen.screens.map(\.visibleFrame))
+            let fitted = FloatingDot.fit(dot?.restingOrigin(w.frame.origin) ?? w.frame.origin, screens: NSScreen.screens.map(\.visibleFrame))
             w.setFrameOrigin(fitted)
             dot?.save(fitted)
         } else {
@@ -189,6 +215,10 @@ private final class DotHitView: NSView {
 /// orange paper plane of assets/icon.svg. Shape layers are vectors, so it stays crisp on Retina.
 /// Every animation is skipped when "Reduce motion" is on, and nothing moves while the dot is left alone.
 final class DotView: NSView {
+    private let stage = CALayer()        // everything, kept at the middle of the view
+    private let trail = CAShapeLayer()   // dashed orange line the plane leaves behind on takeoff
+    private var planeHome = CGPoint.zero
+    private var out = CGPoint(x: 78, y: 58)   // where the plane flies to, from its resting spot
     private let badge = CALayer()        // disc + corners + plane; scaled for press, hover and the bump
     private let disc = CAShapeLayer()
     private let plane = CALayer()
@@ -204,7 +234,9 @@ final class DotView: NSView {
     init(frame: NSRect, disc s: CGFloat) {
         super.init(frame: frame)
         wantsLayer = true
-        let root = layer!
+        let root = stage
+        stage.frame = bounds
+        layer!.addSublayer(stage)
         let c = CGPoint(x: frame.width / 2, y: frame.height / 2)
         let box = CGRect(x: c.x - s / 2, y: c.y - s / 2, width: s, height: s)
 
@@ -215,6 +247,15 @@ final class DotView: NSView {
         ring.lineWidth = 2
         ring.opacity = 0
         root.addSublayer(ring)
+
+        trail.frame = bounds
+        trail.fillColor = nil
+        trail.strokeColor = Self.orange
+        trail.lineWidth = 1.6
+        trail.lineCap = .round
+        trail.lineDashPattern = [2, 4]
+        trail.opacity = 0
+        root.addSublayer(trail)
 
         badge.frame = bounds
         root.addSublayer(badge)
@@ -257,6 +298,7 @@ final class DotView: NSView {
         let pb = CGRect(x: all.map(\.x).min()!, y: all.map(\.y).min()!, width: 0, height: 0)
             .union(CGRect(x: all.map(\.x).max()!, y: all.map(\.y).max()!, width: 0, height: 0))
         plane.frame = pb
+        planeHome = CGPoint(x: pb.midX, y: pb.midY)
         for (n, t) in tri.enumerated() {
             let half = CAShapeLayer()
             let hp = CGMutablePath()
@@ -277,62 +319,140 @@ final class DotView: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    // MARK: A — press: shrink under the finger, spring back on release.
+    override func layout() {
+        super.layout()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        stage.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        CATransaction.commit()
+    }
+
+    // The plane's resting pose: pulled back while pressed (like a slingshot), lifted and tipped up on hover.
+    private var planePose: CATransform3D {
+        if pressed { return CATransform3DScale(CATransform3DMakeTranslation(-3, -3, 0), 0.85, 0.85, 1) }
+        if hovering { return CATransform3DScale(CATransform3DRotate(CATransform3DMakeTranslation(3, 3, 0), 0.35, 0, 0, 1), 1.2, 1.2, 1) }
+        return CATransform3DIdentity
+    }
+
+    // MARK: A — press: shrink under the finger and pull the plane back; spring back on release.
     func press(_ down: Bool) {
         pressed = down
         if down { scale(to: 0.9, duration: 0.08) } else { spring(to: restScale) }
+        if !flying { set(plane, "transform", planePose, duration: down ? 0.08 : 0.2) }
     }
 
-    // MARK: C — hover: a little bigger, the plane tips up, the rim turns orange.
+    // MARK: C — hover: a little bigger, the rim turns orange, the plane lifts, tips up and bobs gently.
     func hover(_ on: Bool) {
         hovering = on
         if !pressed { scale(to: restScale, duration: 0.15) }
-        if !flying { set(plane, "transform.rotation.z", on ? 0.17 : 0, duration: 0.15) }
+        if !flying {
+            set(plane, "transform", planePose, duration: 0.2)
+            bob(on)
+        }
         set(disc, "strokeColor", on ? Self.orange : Self.rim, duration: 0.15)
     }
     private var restScale: CGFloat { hovering ? 1.08 : 1 }
 
+    private func bob(_ on: Bool) {
+        plane.removeAnimation(forKey: "bob")
+        guard on, !calm else { return }
+        let b = CABasicAnimation(keyPath: "position")
+        b.isAdditive = true
+        b.fromValue = NSValue(point: .zero)
+        b.toValue = NSValue(point: NSPoint(x: 1.2, y: 1.8))
+        b.duration = 0.7
+        b.autoreverses = true
+        b.repeatCount = .infinity
+        b.beginTime = CACurrentMediaTime() + 0.2
+        b.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        plane.add(b, forKey: "bob")
+    }
+
     // MARK: B — take off and land.
+    // Takeoff: a short wind-up, then the plane shoots out to the upper right, growing, and leaves a dashed trail.
     func takeOff() {
         guard !flying else { return }
         flying = true
-        guard !calm else { return }
-        let fly = CABasicAnimation(keyPath: "transform")
-        fly.toValue = CATransform3DTranslate(CATransform3DMakeRotation(0.17, 0, 0, 1), 16, 4, 0)
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.toValue = 0
+        plane.removeAnimation(forKey: "bob")
+        guard !calm else { setPlane(opacity: 0, CATransform3DIdentity); return }
+        // Up and to the right when there is room; at the right edge of the screen, mostly straight up.
+        let cx = window?.frame.midX ?? 0
+        let roomRight = (window?.screen?.frame.maxX ?? .greatestFiniteMagnitude) - cx
+        out = roomRight > 120 ? CGPoint(x: 78, y: 58) : CGPoint(x: 18, y: 92)
+        let turn: CGFloat = roomRight > 120 ? 0.3 : 0.6
+        let d = 0.6
+
+        let move = CAKeyframeAnimation(keyPath: "transform")
+        move.values = [planePose,
+                       CATransform3DScale(CATransform3DRotate(CATransform3DMakeTranslation(-4, -4, 0), -0.12, 0, 0, 1), 0.85, 0.85, 1),
+                       CATransform3DScale(CATransform3DRotate(CATransform3DMakeTranslation(out.x * 0.55, out.y * 0.55, 0), turn * 0.7, 0, 0, 1), 1.35, 1.35, 1),
+                       CATransform3DScale(CATransform3DRotate(CATransform3DMakeTranslation(out.x, out.y, 0), turn, 0, 0, 1), 1.5, 1.5, 1)]
+        move.keyTimes = [0, 0.22, 0.65, 1]
+        move.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeIn), CAMediaTimingFunction(name: .linear)]
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [1, 1, 1, 0]
+        fade.keyTimes = [0, 0.22, 0.7, 1]
         let g = CAAnimationGroup()
-        g.animations = [fly, fade]
-        g.duration = 0.32
-        g.timingFunction = CAMediaTimingFunction(name: .easeIn)
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        plane.opacity = 0
-        plane.transform = fly.toValue as! CATransform3D
-        CATransaction.commit()
+        g.animations = [move, fade]
+        g.duration = d
+        setPlane(opacity: 0, CATransform3DTranslate(CATransform3DIdentity, out.x, out.y, 0))
         plane.add(g, forKey: "fly")
+
+        // The trail draws out behind the plane, then fades.
+        let path = CGMutablePath()
+        path.move(to: planeHome)
+        path.addQuadCurve(to: CGPoint(x: planeHome.x + out.x * 0.9, y: planeHome.y + out.y * 0.9),
+                          control: CGPoint(x: planeHome.x + out.x * 0.55, y: planeHome.y + out.y * 0.2))
+        trail.path = path
+        let draw = CAKeyframeAnimation(keyPath: "strokeEnd")
+        draw.values = [0, 0, 1, 1]
+        draw.keyTimes = [0, 0.22, 0.75, 1]
+        let show = CAKeyframeAnimation(keyPath: "opacity")
+        show.values = [0, 0.9, 0.9, 0]
+        show.keyTimes = [0, 0.25, 0.7, 1]
+        let t = CAAnimationGroup()
+        t.animations = [draw, show]
+        t.duration = d + 0.3
+        trail.add(t, forKey: "trail")
+
+        // The dot itself gives a little kick as the plane leaves.
+        let kick = CAKeyframeAnimation(keyPath: "transform.scale")
+        kick.values = [1, 1, 0.93, 1].map { $0 * restScale }
+        kick.keyTimes = [0, 0.2, 0.4, 0.75]
+        kick.duration = d
+        badge.add(kick, forKey: "kick")
     }
 
+    // Landing: the plane glides back in from the lower left, overshoots a hair and settles.
     func land(received: Bool) {
         let was = flying
         flying = false
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        plane.opacity = 1
-        plane.transform = CATransform3DMakeRotation(hovering ? 0.17 : 0, 0, 0, 1)
-        CATransaction.commit()
+        setPlane(opacity: 1, planePose)
+        if hovering { bob(true) }
         guard !calm else { return }
         if was {
-            // Comes back in from the lower left.
-            let come = CABasicAnimation(keyPath: "transform")
-            come.fromValue = CATransform3DMakeTranslation(-14, -10, 0)
-            let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = 0
+            let back = CAKeyframeAnimation(keyPath: "transform")
+            // From the opposite side of where it left.
+            back.values = [CATransform3DScale(CATransform3DRotate(CATransform3DMakeTranslation(-out.x * 0.8 - 8, -out.y * 0.8, 0), 0.25, 0, 0, 1), 1.4, 1.4, 1),
+                           CATransform3DScale(CATransform3DMakeTranslation(3, 2, 0), 1.08, 1.08, 1),
+                           planePose]
+            back.keyTimes = [0, 0.75, 1]
+            back.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.values = [0, 1, 1]
+            fade.keyTimes = [0, 0.35, 1]
             let g = CAAnimationGroup()
-            g.animations = [come, fade]
-            g.duration = 0.35
-            g.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            g.animations = [back, fade]
+            g.duration = 0.5
             plane.add(g, forKey: "fly")
         }
         if received { bump() }
+    }
+
+    private func setPlane(opacity: Float, _ t: CATransform3D) {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        plane.opacity = opacity
+        plane.transform = t
+        CATransaction.commit()
     }
 
     // MARK: D — got it: a soft bump and an orange ring spreading out.
@@ -341,7 +461,7 @@ final class DotView: NSView {
         b.values = [1, 1.12, 0.96, 1].map { $0 * restScale }
         b.keyTimes = [0, 0.35, 0.7, 1]
         b.duration = 0.45
-        b.beginTime = CACurrentMediaTime() + 0.15   // just after the plane is back
+        b.beginTime = CACurrentMediaTime() + 0.4   // as the plane settles
         b.fillMode = .backwards
         badge.add(b, forKey: "bump")
 
@@ -354,7 +474,7 @@ final class DotView: NSView {
         let g = CAAnimationGroup()
         g.animations = [grow, fade]
         g.duration = 0.55
-        g.beginTime = CACurrentMediaTime() + 0.15
+        g.beginTime = CACurrentMediaTime() + 0.4
         g.timingFunction = CAMediaTimingFunction(name: .easeOut)
         ring.add(g, forKey: "ring")
     }

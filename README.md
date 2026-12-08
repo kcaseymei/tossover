@@ -23,7 +23,7 @@ Just need the words? **⌘⇧2** copies the text of any box, with no tray and no
   - **Hand to AI** (or Return): the note is saved and the clipboard holds one line for your agent. **▾** fills the note with a common request: summarize, explain, translate, find the source.
   - **Copy**: just this capture's text goes on the clipboard, ready to paste anywhere.
   - Either way the capture is already in the tray: ⌘⇧1 always adds it. Leave the strip alone and it closes after 6 seconds with the hand-off line ready; the keyboard goes back to the app you were reading.
-- **Floating button.** A small round button stays at the edge of the screen. Click it to pick a capture (for AI, copy text, or into a new tray) or open the current tray; drag it anywhere, and it remembers the spot. It reacts a little: it grows on hover, gives under a click, the paper plane flies off while you box and lands again, and a small ring confirms each capture (off when *Reduce motion* is on). Hide or show it in the menu (*Show floating button*).
+- **Floating button.** A small round button stays at the edge of the screen. Click it to pick a capture (for AI, copy text, or into a new tray) or open the current tray; drag it anywhere, and it remembers the spot. It reacts a little: on hover it grows and the paper plane lifts and bobs; a click pulls the plane back like a slingshot; while you box, the plane shoots off with a dashed trail and glides back in afterwards, and a small ring confirms each capture (off when *Reduce motion* is on). Hide or show it in the menu (*Show floating button*).
 - **Charts and formulas are flagged.** When a box holds little text spread over a large area (a chart, diagram, table image), no text at all (a formula), or text Vision could barely read, the capture gets a "⚠ Read the screenshot for this one" line, and `get_tray` lists it, so the agent looks at the picture instead of trusting the text.
 - **The clipboard is ready.** After every capture the clipboard holds one line that asks the agent to read the tray file — or the full text, if you switch that on in the menu.
 - **One tray, started for you.** Captures collect in the current tray. A new tray starts when an agent fetched the current one, after 30 minutes without a capture, or when you press **⌘⇧N**. Trays are named after the first source and are never deleted automatically.
@@ -53,7 +53,7 @@ Requires macOS 13 or later, on an Apple silicon or Intel Mac.
 
 **Download**
 
-1. Download `TossOver-0.5.2.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
+1. Download `TossOver-0.5.3.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
 2. Move `TossOver.app` into your Applications folder and open it.
 3. macOS blocks it the first time, because the app is not notarized by Apple. Click **Done** (not Move to Trash), then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (On macOS 14 and earlier you can also right-click the app and choose Open.)
 4. TossOver explains the Screen Recording permission. Turn it on, then start TossOver again. Look for the paper-plane icon in the menu bar.
