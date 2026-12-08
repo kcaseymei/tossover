@@ -13,6 +13,7 @@ final class FloatingDot: NSObject {
     var onOpenTray: (() -> Void)?
     var onHide: (() -> Void)?
     var onSettings: (() -> Void)?
+    var onPhone: (() -> Void)?
 
     private var panel: NSPanel?
 
@@ -158,6 +159,7 @@ final class FloatingDot: NSObject {
             item.representedObject = action.rawValue
         }
         add(L("当前托盘", "Current tray"), #selector(openTray))
+        add(L("连接手机 AI…", "Connect phone AI…"), #selector(openPhone))
         add(L("设置…", "Settings…"), #selector(openSettings))
         menu.addItem(.separator())
         add(L("隐藏悬浮按钮", "Hide floating button"), #selector(hideDot))
@@ -175,6 +177,7 @@ final class FloatingDot: NSObject {
     }
     @objc private func openTray() { DispatchQueue.main.async { self.onOpenTray?() } }
     @objc private func openSettings() { DispatchQueue.main.async { self.onSettings?() } }
+    @objc private func openPhone() { DispatchQueue.main.async { self.onPhone?() } }
     @objc private func hideDot() { DispatchQueue.main.async { self.onHide?() } }
 }
 

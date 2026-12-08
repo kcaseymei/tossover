@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dot.onOpenTray = { [weak self] in self?.openBasket() }
         dot.onHide = { [weak self] in self?.toggleDot() }
         dot.onSettings = { [weak self] in self?.showSettings() }
+        dot.onPhone = { [weak self] in self?.showPhone() }
         settingsWindow.onLogin = { [weak self] in self?.toggleLogin() }
         settingsWindow.onDot = { [weak self] in self?.toggleDot() }
         settingsWindow.onLanguage = { [weak self] in self?.setLanguage(key: $0) }
