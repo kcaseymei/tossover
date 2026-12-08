@@ -69,6 +69,48 @@ final class FloatingDot: NSObject {
 
     // MARK: view
 
+    /// The app icon (assets/icon.svg) redrawn on a round dark disc.
+    static func badge(size s: CGFloat) -> NSImage {
+        NSImage(size: NSSize(width: s, height: s), flipped: true) { r in
+            let disc = NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5))
+            NSColor(srgbRed: 0x1b / 255, green: 0x1a / 255, blue: 0x18 / 255, alpha: 1).setFill()
+            disc.fill()
+            NSColor(white: 1, alpha: 0.22).setStroke()
+            disc.lineWidth = 1
+            disc.stroke()
+            // icon.svg content spans about x 215…846, y 120…810 of 1024: fit it in 64% of the disc.
+            let k = s * 0.64 / 690
+            let t = NSAffineTransform()
+            t.translateX(by: s / 2, yBy: s / 2)
+            t.scale(by: k)
+            t.translateX(by: -530, yBy: -465)
+            t.concat()
+            let corners = NSBezierPath()
+            for pts in [[(345, 330), (215, 330), (215, 460)], [(345, 810), (215, 810), (215, 680)], [(565, 810), (695, 810), (695, 680)]] {
+                corners.move(to: NSPoint(x: pts[0].0, y: pts[0].1))
+                for q in pts.dropFirst() { corners.line(to: NSPoint(x: q.0, y: q.1)) }
+            }
+            corners.lineWidth = 52
+            corners.lineCapStyle = .round
+            corners.lineJoinStyle = .round
+            NSColor.white.setStroke()
+            corners.stroke()
+            func plane(_ pts: [(CGFloat, CGFloat)], _ hex: (CGFloat, CGFloat, CGFloat)) {
+                let path = NSBezierPath()
+                for (i, q) in pts.enumerated() {
+                    let pt = NSPoint(x: 395 + q.0 * 21, y: 120 + q.1 * 21)
+                    i == 0 ? path.move(to: pt) : path.line(to: pt)
+                }
+                path.close()
+                NSColor(srgbRed: hex.0 / 255, green: hex.1 / 255, blue: hex.2 / 255, alpha: 1).setFill()
+                path.fill()
+            }
+            plane([(21.5, 2.5), (2.8, 9.6), (9.8, 12.7)], (0xf0, 0x8a, 0x52))
+            plane([(21.5, 2.5), (9.8, 12.7), (12.9, 19.7)], (0xc9, 0x66, 0x2f))
+            return true
+        }
+    }
+
     private func build() {
         let s = Self.size
         let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: s, height: s),
@@ -82,19 +124,10 @@ final class FloatingDot: NSObject {
         p.becomesKeyOnlyIfNeeded = true
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
 
-        let bg = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: s, height: s))
-        bg.material = .hudWindow
-        bg.state = .active
-        bg.wantsLayer = true
-        bg.layer?.cornerRadius = s / 2
-        bg.layer?.masksToBounds = true
-        bg.layer?.borderWidth = 0.5
-        bg.layer?.borderColor = NSColor.separatorColor.cgColor
-
-        let icon = NSImageView(frame: NSRect(x: (s - 18) / 2, y: (s - 18) / 2, width: 18, height: 18))
-        icon.image = AppDelegate.menuBarIcon()
-        icon.contentTintColor = .labelColor
-        bg.addSubview(icon)
+        // The colored app-icon look: dark disc, white selection corners, orange paper plane.
+        // Drawn as vectors, so it stays crisp on Retina; a faint rim keeps it visible on dark pages.
+        let bg = NSImageView(frame: NSRect(x: 0, y: 0, width: s, height: s))
+        bg.image = Self.badge(size: s)
 
         let hit = DotHitView(frame: bg.bounds)
         hit.dot = self
