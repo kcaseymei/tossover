@@ -24,6 +24,18 @@ let tools: [[String: Any]] = [
         ],
     ],
     [
+        "name": "search_trays",
+        "description": "Search all of the user's TossOver trays, old ones included, for a word or phrase (case-insensitive). Searches the captured text, the user's notes, sources and tray titles. Returns, for each hit, the tray name, date, capture number, source and a snippet. Read-only: nothing is marked as fetched. Use get_tray with the tray name (and mark_fetched false) to read a whole tray.",
+        "inputSchema": [
+            "type": "object",
+            "properties": [
+                "query": ["type": "string", "description": "Word or phrase to look for."],
+                "limit": ["type": "integer", "description": "Most hits to return (default 20)."],
+            ],
+            "required": ["query"],
+        ],
+    ],
+    [
         "name": "mark_tray_fetched",
         "description": "Mark a TossOver tray as fetched (done) without reading it, so the user's next capture starts a new tray. Nothing is deleted. Without a name it marks the latest tray.",
         "inputSchema": [
@@ -63,6 +75,20 @@ func call(_ name: String, _ args: [String: Any]) -> (String, Bool) {
         out += shots.isEmpty ? "Screenshots: none\n" : "Screenshots (read these files to see the originals):\n" + shots.map { "- " + $0 }.joined(separator: "\n") + "\n"
         out += mark ? "Marked as fetched: the user's next capture starts a new tray.\n" : "Not marked as fetched (peek only).\n"
         return (out + "\n---\n\n" + text, false)
+    case "search_trays":
+        let q = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return ("Give a query to search for.", true) }
+        let limit = max(1, (args["limit"] as? Int) ?? 20)
+        let hits = TrayStore.search(q, limit: limit)
+        if hits.isEmpty { return ("No tray contains \"\(q)\".", false) }
+        let out = hits.enumerated().map { i, h -> String in
+            var s = "\(i + 1). \(h.tray) · \(TrayStore.fmt("yyyy-MM-dd HH:mm", h.date))"
+            s += h.capture > 0 ? " · capture \(h.capture)" : " · title or request"
+            if !h.source.isEmpty { s += "\n   source: \(h.source)" }
+            s += "\n   \(h.snippet)\n   file: \(h.file.path)"
+            return s
+        }.joined(separator: "\n")
+        return ("\(hits.count) hit\(hits.count == 1 ? "" : "s") for \"\(q)\"" + (hits.count == limit ? " (limit reached)" : "") + ":\n" + out, false)
     case "mark_tray_fetched":
         guard let t = TrayStore.find(wanted) else { return missing() }
         TrayStore.markFetched(t.dir)
@@ -93,7 +119,7 @@ while let line = readLine(strippingNewline: true) {
         reply([
             "protocolVersion": params["protocolVersion"] as? String ?? "2024-11-05",
             "capabilities": ["tools": [String: Any]()],
-            "serverInfo": ["name": "tossover", "version": "0.2"],
+            "serverInfo": ["name": "tossover", "version": "0.4.0"],
         ])
     case "ping":
         reply([:])

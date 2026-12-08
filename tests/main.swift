@@ -7,9 +7,10 @@ func check(_ ok: Bool, _ what: String, line: Int = #line) {
     if ok { print("ok   \(what)") } else { failures += 1; print("FAIL \(what)  (line \(line))") }
 }
 
-let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tossover-test-\(UUID().uuidString)")
+let home = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tossover-test-\(UUID().uuidString)")
+let root = home.appendingPathComponent("trays")
 setenv("TOSSOVER_ROOT", root.path, 1)
-defer { try? FileManager.default.removeItem(at: root) }
+defer { try? FileManager.default.removeItem(at: home) }
 
 let t0 = ISO8601DateFormatter().date(from: "2026-12-07T06:30:00Z")!
 let day = TrayStore.day(t0)
@@ -128,6 +129,62 @@ check(en.text.contains("## Item 1 · Preview · paper.pdf\nFile: /tmp/paper.pdf\
 Lang.forced = "zh"
 en.add(p, now: t0)
 check(en.text.hasSuffix("批注：\n\n## My request\n"), "a tray keeps its last section when the language changes")
+
+// Search (MCP search_trays): every tray plus the older baskets folder, case-insensitive
+let basket = home.appendingPathComponent("baskets/2026-12-01-101010")
+try? FileManager.default.createDirectory(at: basket, withIntermediateDirectories: true)
+try? "# 材料包 · 2026-12-01 10:10\n\n## 材料 1 · Claude · Claude\n截图：/x/1.png\n\n> Old basket mentions Attention span.\n\n批注：\n\n## 我的要求\n".write(to: basket.appendingPathComponent("basket.md"), atomically: true, encoding: .utf8)
+var s1 = a; s1.text = "Where ATTENTION goes is where thinking happens."
+let st = Tray(first: s1, now: t0); st.add(s1, now: t0)
+var s2 = p; s2.text = "Nothing here."; st.add(s2, now: t0); st.modify(2) { $0.note = "about attention too" }
+let hits = TrayStore.search("attention")
+func inST(_ h: TrayStore.SearchHit) -> Bool { h.file.deletingLastPathComponent().lastPathComponent == st.dir.lastPathComponent }
+check(hits.contains { inST($0) && $0.capture == 1 && $0.source == "https://example.com/life" && $0.snippet.contains("ATTENTION goes") }, "search finds capture text, case-insensitive, with source")
+check(hits.contains { inST($0) && $0.capture == 2 && $0.source == "/tmp/paper.pdf" && $0.snippet.contains("批注：about attention") }, "search finds a note, with the file as source")
+check(hits.contains { $0.file.lastPathComponent == "basket.md" && $0.capture == 1 && $0.source == "Claude · Claude" }, "search covers the older baskets folder")
+check(TrayStore.search("attention", limit: 1).count == 1 && TrayStore.search("  ").isEmpty && TrayStore.search("zzz-none").isEmpty, "limit, empty query, no match")
+check(!TrayStore.info(st.dir)!.fetched, "search marks nothing as fetched")
+let long = String(repeating: "x", count: 100) + "needle" + String(repeating: "y", count: 100)
+check(TrayStore.snippet("> " + long, "NEEDLE").count == 60 + 6 + 60 + 2, "snippet cut around the match")
+
+// Connecting agents (A): Codex TOML and Cursor JSON edits in a temporary home, backups, existing entries
+let fakeHome = home.appendingPathComponent("home")
+setenv("TOSSOVER_HOME", fakeHome.path, 1)
+let server = "/Applications/TossOver.app/Contents/MacOS/tossover-mcp"
+let codexFile = fakeHome.appendingPathComponent(".codex/config.toml")
+try? FileManager.default.createDirectory(at: codexFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+let codexBefore = "model = \"gpt\"\n\n[mcp_servers.other]\ncommand = \"/bin/other\"\n\n[mcp_servers.other.env]\nA = \"1\"\n\n[profiles.x]\nmodel = \"y\"\n"
+try? codexBefore.write(to: codexFile, atomically: true, encoding: .utf8)
+check(AgentConnect.link(.codex, server: server) == .notConnected, "codex: not connected yet")
+_ = try? AgentConnect.plan(.codex, connect: true, server: server).apply()
+let codexAfter = (try? String(contentsOf: codexFile, encoding: .utf8)) ?? ""
+check(codexAfter == codexBefore + "\n[mcp_servers.tossover]\ncommand = \"\(server)\"\nargs = []\n", "codex: entry appended, rest untouched")
+check(AgentConnect.link(.codex, server: server) == .connected, "codex: connected")
+check(AgentConnect.link(.codex, server: "/elsewhere") == .other(server), "codex: an entry for another path is reported, not hidden")
+let backups = ((try? FileManager.default.contentsOfDirectory(atPath: codexFile.deletingLastPathComponent().path)) ?? []).filter { $0.hasPrefix("config.toml.tossover-backup-") }
+check(backups.count == 1, "codex: backup made before the change")
+_ = try? AgentConnect.plan(.codex, connect: false, server: server).apply()
+check(((try? String(contentsOf: codexFile, encoding: .utf8)) ?? "") == codexBefore, "codex: disconnect restores the file exactly")
+let middle = "[a]\nx = 1\n\n[mcp_servers.tossover]\ncommand = \"/old\"\n\n[mcp_servers.tossover.env]\nK = \"v\"\n\n[b]\ny = 2\n"
+check(TOML.removeTable(middle, "mcp_servers.tossover") == "[a]\nx = 1\n\n[b]\ny = 2\n", "toml: a table in the middle and its sub-table removed")
+check(TOML.stringValue("[t]\ncommand = \"/a b/c\"\n", key: "command") == "/a b/c", "toml: string value")
+
+let cursorFile = fakeHome.appendingPathComponent(".cursor/mcp.json")
+try? FileManager.default.createDirectory(at: cursorFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+try? "{\"mcpServers\":{\"screenpipe\":{\"command\":\"/x/sp\"}},\"other\":true}".write(to: cursorFile, atomically: true, encoding: .utf8)
+_ = try? AgentConnect.plan(.cursor, connect: true, server: server).apply()
+let cj = (try? JSONSerialization.jsonObject(with: Data(contentsOf: cursorFile))) as? [String: Any]
+let cs = cj?["mcpServers"] as? [String: Any]
+check((cs?["tossover"] as? [String: Any])?["command"] as? String == server && cs?["screenpipe"] != nil && cj?["other"] as? Bool == true, "cursor: entry added, others kept")
+check(AgentConnect.link(.cursor, server: server) == .connected, "cursor: connected")
+_ = try? AgentConnect.plan(.cursor, connect: false, server: server).apply()
+check(AgentConnect.link(.cursor, server: server) == .notConnected && ((try? JSONSerialization.jsonObject(with: Data(contentsOf: cursorFile))) as? [String: Any])?["other"] as? Bool == true, "cursor: disconnect removes only tossover")
+try? "not json".write(to: cursorFile, atomically: true, encoding: .utf8)
+check((try? AgentConnect.plan(.cursor, connect: true, server: server).apply()) == nil && ((try? String(contentsOf: cursorFile, encoding: .utf8)) ?? "") == "not json", "cursor: broken JSON is left alone")
+
+try? "{\"mcpServers\":{\"tossover\":{\"type\":\"stdio\",\"command\":\"\(server)\",\"args\":[]}}}".write(to: fakeHome.appendingPathComponent(".claude.json"), atomically: true, encoding: .utf8)
+check(AgentConnect.link(.claudeCode, server: server) == .connected, "claude code: an existing user entry reads as connected")
+check(AgentConnect.plan(.claudeCode, connect: true, server: server).summary.contains("mcp remove --scope user tossover"), "claude code: replacing says it removes the old entry first")
 
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let trayWindow = TrayWindow()
     var appBeforeCapture: NSRunningApplication?
     let shortcutsWindow = ShortcutsWindow()
+    let connectWindow = ConnectWindow()
     var forceNewTray = false          // the next capture starts a new tray
     var clipboardHeld = false         // the user copied one capture's text from the card: leave it until the next capture
     var previousItem: NSMenuItem!
@@ -77,6 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             appBeforeCapture = NSWorkspace.shared.frontmostApplication
             addToTray(text: "You are not where you want to be because you are not the person who would be there.\n第二段中文。",
                       image: URL(fileURLWithPath: "/nonexistent.png"), source: s)
+            if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "connect" {   // look at the connect window
+                card.close(returnFocus: false)
+                connectWindow.show()
+            }
             if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "copy" {   // the card's copy button holds the clipboard
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     self.card.copyText()
@@ -109,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         previousItem = menu.addItem(withTitle: "", action: #selector(reopenPrevious), keyEquivalent: "")
         menu.addItem(.separator())
         fullTextItem = menu.addItem(withTitle: L("剪贴板放全文（不勾 = 放托盘文件路径）", "Clipboard gets the full text (off = the tray file path)"), action: #selector(toggleFullText), keyEquivalent: "")
+        menu.addItem(withTitle: L("连接到 agent…", "Connect to an agent…"), action: #selector(showConnect), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L("快捷键…", "Shortcuts…"), action: #selector(showShortcuts), keyEquivalent: "")
         menu.addItem(withTitle: L("使用说明和权限…", "How to use and permissions…"), action: #selector(showGuide), keyEquivalent: "")
@@ -136,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func setLanguage(_ sender: NSMenuItem) {
         UserDefaults.standard.set(sender.representedObject as? String ?? "auto", forKey: "language")
         card.reset()
+        connectWindow.reset()
         trayWindow.reset()
         buildMenu()
     }
@@ -143,6 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// What the shortcuts do and which permissions macOS will ask for. Shown on first launch
     /// (while Screen Recording is not granted yet) and from the menu.
     @objc func showShortcuts() { shortcutsWindow.show() }
+    @objc func showConnect() { connectWindow.show() }
 
     @objc func showGuide() {
         let granted = CGPreflightScreenCaptureAccess()

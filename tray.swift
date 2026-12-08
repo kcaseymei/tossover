@@ -198,6 +198,89 @@ enum TrayStore {
     static func clearFetched(_ dir: URL) {
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("fetched"))
     }
+
+    // MARK: search (read-only, for the MCP tool search_trays)
+
+    struct SearchHit {
+        var tray: String       // the tray's title (or folder name)
+        var file: URL
+        var date: Date
+        var capture: Int       // 0 = the match is in the tray's title or request, not in a capture
+        var source: String     // URL, file path, or "App · window title"
+        var snippet: String
+    }
+
+    /// Case-insensitive search over every tray.md (and the older baskets/*/basket.md), newest first.
+    static func search(_ query: String, limit: Int = 20) -> [SearchHit] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return [] }
+        let fm = FileManager.default
+        var files: [(URL, Date)] = []
+        for (dir, name) in [(root, fileName), (root.deletingLastPathComponent().appendingPathComponent("baskets"), "basket.md")] {
+            for d in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] {
+                let f = d.appendingPathComponent(name)
+                guard fm.fileExists(atPath: f.path) else { continue }
+                let date = info(d)?.meta.lastCapture
+                    ?? (try? fm.attributesOfItem(atPath: f.path))?[.modificationDate] as? Date ?? .distantPast
+                files.append((f, date))
+            }
+        }
+        var hits: [SearchHit] = []
+        for (f, date) in files.sorted(by: { $0.1 > $1.1 }) {
+            guard let text = try? String(contentsOf: f, encoding: .utf8) else { continue }
+            hits += searchDoc(text, q, file: f, date: date)
+            if hits.count >= limit { break }
+        }
+        return Array(hits.prefix(limit))
+    }
+
+    /// One hit per matching capture block (and one for the title / request part).
+    static func searchDoc(_ text: String, _ q: String, file: URL, date: Date) -> [SearchHit] {
+        let lines = text.components(separatedBy: "\n")
+        let title = lines.first { $0.hasPrefix("# ") }.map { String($0.dropFirst(2)) } ?? file.deletingLastPathComponent().lastPathComponent
+        // Split into blocks at "## " headings; a capture heading is "## 材料 N · …" / "## Item N · …".
+        var blocks: [(n: Int, head: String, body: [String])] = [(0, "", [])]
+        for line in lines {
+            if line.hasPrefix("## ") {
+                let m = line.range(of: "^## (?:材料|Item) (\\d+) · ", options: .regularExpression)
+                let n = m.flatMap { Int(line[$0].filter(\.isNumber)) } ?? 0
+                blocks.append((n, line, []))
+            } else {
+                blocks[blocks.count - 1].body.append(line)
+            }
+        }
+        var out: [SearchHit] = []
+        var titleHit = title.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        for b in blocks {
+            let all = [b.head] + b.body
+            guard let line = all.first(where: { $0.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
+            if b.n == 0 { titleHit = true; continue }
+            out.append(SearchHit(tray: title, file: file, date: date, capture: b.n, source: source(b.head, b.body), snippet: snippet(line, q)))
+        }
+        if titleHit {
+            out.insert(SearchHit(tray: title, file: file, date: date, capture: 0, source: "",
+                                 snippet: snippet(title.range(of: q, options: .caseInsensitive) != nil ? title : (lines.first { $0.range(of: q, options: .caseInsensitive) != nil } ?? title), q)), at: 0)
+        }
+        return out
+    }
+
+    static func source(_ head: String, _ body: [String]) -> String {
+        for prefix in ["来源：", "Source: ", "文件：", "File: "] {
+            if let l = body.first(where: { $0.hasPrefix(prefix) }) { return String(l.dropFirst(prefix.count)) }
+        }
+        // "## 材料 1 · App · Window title" -> "App · Window title"
+        return head.replacingOccurrences(of: "^## (?:材料|Item) \\d+ · ", with: "", options: .regularExpression)
+    }
+
+    /// The matching line, without the quote marker, cut to about 60 characters on each side of the match.
+    static func snippet(_ line: String, _ q: String) -> String {
+        var l = line.trimmingCharacters(in: .whitespaces)
+        if l.hasPrefix("> ") { l = String(l.dropFirst(2)) }
+        guard let r = l.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) else { return String(l.prefix(120)) }
+        let start = l.index(r.lowerBound, offsetBy: -60, limitedBy: l.startIndex) ?? l.startIndex
+        let end = l.index(r.upperBound, offsetBy: 60, limitedBy: l.endIndex) ?? l.endIndex
+        return (start > l.startIndex ? "…" : "") + l[start..<end] + (end < l.endIndex ? "…" : "")
+    }
 }
 
 /// The tray the app is filling. `text` is the truth: the tray window edits it freely,
