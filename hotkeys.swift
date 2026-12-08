@@ -1,5 +1,5 @@
 // Global shortcuts: three actions, each with a shortcut the user can change or switch off
-// in a small settings window (menu: 快捷键… / Shortcuts…).
+// in the Shortcuts tab of Settings (menu: 设置… / Settings…).
 import AppKit
 import Carbon.HIToolbox
 
@@ -148,6 +148,14 @@ final class ShortcutsWindow: NSObject, NSWindowDelegate {
         p.title = L("快捷键", "Shortcuts")
         p.isReleasedWhenClosed = false
         p.delegate = self
+        let stack = makeView()
+        p.contentView = stack
+        p.setContentSize(stack.fittingSize)
+        panel = p
+    }
+
+    /// The rows on their own, for the Shortcuts tab of the settings window.
+    func makeView() -> NSView {
         var rows: [NSView] = []
         buttons = [:]
         for a in HotkeyAction.allCases {
@@ -175,11 +183,12 @@ final class ShortcutsWindow: NSObject, NSWindowDelegate {
         stack.alignment = .leading
         stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 18, left: 20, bottom: 18, right: 20)
-        p.contentView = stack
-        p.setContentSize(stack.fittingSize)
-        panel = p
         refresh()
+        return stack
     }
+
+    /// Ends a recording in progress (the window holding the rows is closing).
+    func stop() { stopRecording() }
 
     private func refresh(_ message: String? = nil) {
         for (a, b) in buttons {

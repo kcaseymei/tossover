@@ -12,6 +12,7 @@ final class FloatingDot: NSObject {
     var onCapture: ((HotkeyAction) -> Void)?
     var onOpenTray: (() -> Void)?
     var onHide: (() -> Void)?
+    var onSettings: (() -> Void)?
 
     private var panel: NSPanel?
 
@@ -157,6 +158,7 @@ final class FloatingDot: NSObject {
             item.representedObject = action.rawValue
         }
         add(L("当前托盘", "Current tray"), #selector(openTray))
+        add(L("设置…", "Settings…"), #selector(openSettings))
         menu.addItem(.separator())
         add(L("隐藏悬浮按钮", "Hide floating button"), #selector(hideDot))
         // Open beside the dot, on the side facing the middle of the screen, so the dot never covers it.
@@ -172,6 +174,7 @@ final class FloatingDot: NSObject {
         DispatchQueue.main.async { self.onCapture?(action) }
     }
     @objc private func openTray() { DispatchQueue.main.async { self.onOpenTray?() } }
+    @objc private func openSettings() { DispatchQueue.main.async { self.onSettings?() } }
     @objc private func hideDot() { DispatchQueue.main.async { self.onHide?() } }
 }
 

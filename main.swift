@@ -18,14 +18,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var dragMonitor: Any?
     var lastBox: NSRect?              // the boxed area of the capture being added
     let shortcutsWindow = ShortcutsWindow()
+    lazy var settingsWindow = SettingsWindow(shortcuts: shortcutsWindow)
+    var cleanupTimer: Timer?
     let connectWindow = ConnectWindow()
     let dot = FloatingDot()
-    var dotItem: NSMenuItem!
     var forceNewTray = false          // the next capture starts a new tray
     var clipboardHeld = false         // the user copied one capture's text from the card: leave it until the next capture
     var previousItem: NSMenuItem!
     var openItem: NSMenuItem!
-    var fullTextItem: NSMenuItem!
     /// What goes on the clipboard after each capture: false = one line pointing at the tray file, true = the whole text.
     var clipboardFullText: Bool {
         get { UserDefaults.standard.bool(forKey: "clipboardFullText") }
@@ -83,6 +83,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dot.onCapture = { [weak self] action in self?.capture(action) }
         dot.onOpenTray = { [weak self] in self?.openBasket() }
         dot.onHide = { [weak self] in self?.toggleDot() }
+        dot.onSettings = { [weak self] in self?.showSettings() }
+        settingsWindow.onLogin = { [weak self] in self?.toggleLogin() }
+        settingsWindow.onDot = { [weak self] in self?.toggleDot() }
+        settingsWindow.onLanguage = { [weak self] in self?.setLanguage(key: $0) }
+        settingsWindow.onFullText = { [weak self] on in self?.clipboardFullText = on; self?.updateClipboard(force: true) }
+        settingsWindow.fullText = { [weak self] in self?.clipboardFullText ?? false }
+        settingsWindow.currentTray = { [weak self] in self?.tray?.dir }
+        settingsWindow.onCleanNow = { [weak self] in self?.cleanUp(manual: true) }
+        // Old trays: once shortly after launch, then once a day.
+        if !demo {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.cleanUp(manual: false) }
+            cleanupTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in self?.cleanUp(manual: false) }
+        }
         if !demo || ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "dot" { dot.update() }
         if !demo && !CGPreflightScreenCaptureAccess() { DispatchQueue.main.async { self.showGuide() } }
         if demo {
@@ -130,36 +143,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         openItem = menu.addItem(withTitle: "", action: #selector(openBasket), keyEquivalent: "")
         previousItem = menu.addItem(withTitle: "", action: #selector(reopenPrevious), keyEquivalent: "")
         menu.addItem(.separator())
-        fullTextItem = menu.addItem(withTitle: L("剪贴板放全文（不勾 = 放托盘文件路径）", "Clipboard gets the full text (off = the tray file path)"), action: #selector(toggleFullText), keyEquivalent: "")
         menu.addItem(withTitle: L("连接到 agent…", "Connect to an agent…"), action: #selector(showConnect), keyEquivalent: "")
-        dotItem = menu.addItem(withTitle: L("显示悬浮按钮", "Show floating button"), action: #selector(toggleDot), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: L("快捷键…", "Shortcuts…"), action: #selector(showShortcuts), keyEquivalent: "")
+        // Clipboard, floating button, shortcuts, old-tray cleanup, start at login and language live in Settings.
+        menu.addItem(withTitle: L("设置…", "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: L("使用说明和权限…", "How to use and permissions…"), action: #selector(showGuide), keyEquivalent: "")
         menu.addItem(withTitle: L("允许读取本地文件路径…", "Allow reading local file paths…"), action: #selector(askAccessibility), keyEquivalent: "")
-        loginItem = menu.addItem(withTitle: L("开机自动启动", "Start at login"), action: #selector(toggleLogin), keyEquivalent: "")
-        let langItem = menu.addItem(withTitle: "语言 / Language", action: nil, keyEquivalent: "")
-        let langMenu = NSMenu()
-        let choice = UserDefaults.standard.string(forKey: "language") ?? "auto"
-        for (key, title) in [("auto", L("跟随系统", "Follow the system")), ("zh", "中文"), ("en", "English")] {
-            let item = langMenu.addItem(withTitle: title, action: #selector(setLanguage(_:)), keyEquivalent: "")
-            item.representedObject = key
-            item.target = self
-            item.state = key == choice ? .on : .off
-        }
-        langItem.submenu = langMenu
         menu.addItem(.separator())
         menu.addItem(withTitle: L("退出 TossOver", "Quit TossOver"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) { item.target = self }
         menu.delegate = self
         menu.autoenablesItems = false
         statusItem.menu = menu
-        if loginItem != nil { refreshLoginItem() }
     }
 
-    @objc func setLanguage(_ sender: NSMenuItem) {
-        UserDefaults.standard.set(sender.representedObject as? String ?? "auto", forKey: "language")
+    func setLanguage(key: String) {
+        UserDefaults.standard.set(key, forKey: "language")
         card.reset()
+        settingsWindow.reset()
         connectWindow.reset()
         trayWindow.reset()
         buildMenu()
@@ -167,13 +168,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// What the shortcuts do and which permissions macOS will ask for. Shown on first launch
     /// (while Screen Recording is not granted yet) and from the menu.
-    @objc func showShortcuts() { shortcutsWindow.show() }
+    @objc func showShortcuts() { settingsWindow.show(.shortcuts) }
+    @objc func showSettings() { settingsWindow.show() }
+
+    /// Old trays to the Trash, as set in Settings → Trays. The tray in use is never touched.
+    /// The first time anything is moved, a note says what happened and where to find it.
+    func cleanUp(manual: Bool) {
+        let plan = Cleanup.plan(.current, trays: TrayStore.list(), keep: forceNewTray ? nil : tray?.dir)
+        let d = UserDefaults.standard
+        let when = DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short)
+        guard !plan.isEmpty else {
+            if manual { d.set(L("\(when)，没有要清理的。", "\(when), nothing to clean up."), forKey: "cleanup.lastResult") }
+            return
+        }
+        let r = Cleanup.run(plan)
+        let what = L("\(r.shots) 张截图、\(r.trays) 盘移到了废纸篓", "\(r.shots) screenshots and \(r.trays) trays moved to the Trash")
+        d.set(L("\(when)，\(what)。", "\(when), \(what)."), forKey: "cleanup.lastResult")
+        trayWindow.reload()
+        if !manual && !d.bool(forKey: "cleanup.noticeShown") {
+            d.set(true, forKey: "cleanup.noticeShown")
+            let a = NSAlert()
+            a.messageText = L("TossOver 清理了旧托盘", "TossOver cleaned up old trays")
+            a.informativeText = L("\(what)。在废纸篓里可以拖回来。清理的时间可以在“设置 → 托盘”里改，或者关掉。",
+                                  "\(what). You can drag them back from the Trash. Change or turn off the schedule in Settings → Trays.")
+            a.addButton(withTitle: L("好", "OK"))
+            a.addButton(withTitle: L("打开设置", "Open Settings"))
+            NSApp.activate(ignoringOtherApps: true)
+            if a.runModal() == .alertSecondButtonReturn { settingsWindow.show(.trays) }
+        }
+    }
     @objc func showConnect() { connectWindow.show() }
 
     @objc func toggleDot() {
         FloatingDot.isHidden.toggle()
         dot.update()
-        if FloatingDot.isHidden { flash(L("悬浮按钮已隐藏，可在菜单里打开", "Floating button hidden; turn it on in the menu")) }
+        if FloatingDot.isHidden { flash(L("悬浮按钮已隐藏，可在“设置”里打开", "Floating button hidden; turn it on in Settings")) }
+        settingsWindow.refresh()
     }
 
     @objc func showGuide() {
@@ -187,7 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             \(key(k1))  框选一块屏幕 → 文字、截图和来源放进收集盘，右下角的卡片可以写批注（打字或语音输入）。剪贴板里会自动放好一行，粘贴给 Claude Code 等 agent 即可。
             \(key(k2))  框选一块屏幕 → 只把文字复制到剪贴板。
             \(key(kN))  同上一种放进收集盘，但新开一盘。
-            快捷键可以在菜单的“快捷键…”里改。
+            快捷键可以在菜单的“设置…”里改。
 
             需要的权限：
             • 屏幕录制（必须）：用来截取你框选的区域。\(granted ? "已允许。" : "还没允许：点下面的按钮，在系统设置里打开 TossOver，然后重新启动它。")
@@ -199,7 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             \(key(k1))  Box part of the screen → its text, a screenshot and the source go into the tray; the card bottom-right takes a note (typed or dictated). The clipboard gets one line to paste into Claude Code or another agent.
             \(key(k2))  Box part of the screen → only copy the text.
             \(key(kN))  Add to the tray as above, but start a new tray.
-            Change the shortcuts in the menu under Shortcuts….
+            Change the shortcuts in the menu under Settings….
 
             Permissions:
             • Screen Recording (required): to capture the area you box. \(granted ? "Granted." : "Not granted yet: use the button below, turn TossOver on in System Settings, then start it again.")
@@ -248,8 +278,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return image
     }
 
-    var loginItem: NSMenuItem!
-
     @objc func toggleLogin() {
         let s = SMAppService.mainApp
         do {
@@ -259,9 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshLoginItem()
     }
 
-    func refreshLoginItem() {
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-    }
+    func refreshLoginItem() { settingsWindow.refresh() }
 
     @objc func openBasket() { trayWindow.tray = forceNewTray ? nil : tray; trayWindow.show() }
 
@@ -330,8 +356,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        fullTextItem.state = clipboardFullText ? .on : .off
-        dotItem.state = FloatingDot.isHidden ? .off : .on
         func short(_ t: String) -> String { t.count > 36 ? String(t.prefix(36)) + "…" : t }
         // Name the current tray, so it is clear which one captures go into.
         if let t = tray, !forceNewTray {

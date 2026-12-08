@@ -231,5 +231,32 @@ check(CaptureCard.place(size: sz, near: NSRect(x: 0, y: 30, width: 1440, height:
 check(CaptureCard.place(size: sz, near: NSRect(x: 1300, y: 400, width: 100, height: 100), screens: scr).maxX == 1432, "pulled in from the right edge")
 check(CaptureCard.place(size: sz, near: NSRect(x: 1500, y: 500, width: 300, height: 200), screens: scr) == NSRect(x: 1500, y: 372, width: 380, height: 120), "second display: stays on the display of the box")
 
+// Old-tray cleanup
+var cx = Capture(); cx.app = "Cleanup"; cx.windowTitle = "Cleanup test"
+let old = Tray(first: cx, now: t0); old.add(cx, now: t0)          // will be 40 days old
+let ancient = Tray(first: cx, now: t0); ancient.add(cx, now: t0)  // will be 400 days old
+let fresh = Tray(first: cx, now: t0); fresh.add(cx, now: t0)      // will be 5 days old
+for t in [old, ancient, fresh] { try? Data([1]).write(to: t.dir.appendingPathComponent("1.png")) }
+TrayStore.markHandedOff(old.dir); TrayStore.markHandedOff(ancient.dir)
+func info(_ t: Tray, ageDays: Double, now: Date) -> TrayInfo {
+    var i = TrayStore.info(t.dir)!; i.meta.lastCapture = now.addingTimeInterval(-ageDays * 86400); return i
+}
+let now = t0.addingTimeInterval(500 * 86400)
+let infos = [info(old, ageDays: 40, now: now), info(ancient, ageDays: 400, now: now), info(fresh, ageDays: 5, now: now)]
+let plan = Cleanup.plan(.defaults, trays: infos, now: now)
+check(plan.trays == [ancient.dir], "a year old: the whole tray goes")
+check(plan.shots.map { $0.deletingLastPathComponent().lastPathComponent + "/" + $0.lastPathComponent } == [old.dir.lastPathComponent + "/1.png"], "40 days old: only its screenshots go; 5 days old: untouched")
+check(Cleanup.plan(.defaults, trays: infos, keep: ancient.dir, now: now).trays.isEmpty, "the tray in use is never touched")
+check(Cleanup.plan(CleanupSettings(shotDays: nil, trayDays: nil, includeUnsent: true), trays: infos, now: now).isEmpty, "keep everything: nothing goes")
+try? FileManager.default.removeItem(at: old.dir.appendingPathComponent("handed-off"))
+check(Cleanup.plan(CleanupSettings(shotDays: 30, trayDays: 365, includeUnsent: false), trays: infos, now: now).shots.isEmpty, "unsent trays skipped when asked")
+check(CleanupSettings(shotDays: 90, trayDays: nil, includeUnsent: true).fixed.trayDays == nil, "screenshots 90 days, text kept")
+check(CleanupSettings(shotDays: nil, trayDays: 90, includeUnsent: true).fixed.shotDays == 90, "trays 90 days: screenshots go with them")
+let done = Cleanup.run(plan, remove: { try FileManager.default.removeItem(at: $0) })
+check(done.shots == 1 && done.trays == 1, "plan carried out")
+let oldText = (try? String(contentsOf: old.file, encoding: .utf8)) ?? ""
+check(oldText.contains("截图：（截图已清理，移到了废纸篓）") && !oldText.contains("/1.png"), "cleared screenshot noted in the markdown")
+check(FileManager.default.fileExists(atPath: fresh.dir.appendingPathComponent("1.png").path), "fresh tray keeps its screenshot")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)
