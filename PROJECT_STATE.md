@@ -36,7 +36,7 @@ Light mode and Reduce motion for the floating dot; dot at the left edge and on m
 - Step 1 done: build plan in `plans/phone-capture.md` ("Build plan", "Status").
 - Step 2 done locally: `relay/` Worker (MCP + OAuth pairing + Durable Object mailbox + X25519/AES-GCM sealing), `phone.swift`, `phonewindow.swift`, menu item 连接手机 AI…. Tests: `node relay/test/e2e.mjs` (36 checks), `relay/test/mac-pickup.sh`, `./test.sh`, all passing against `npx wrangler dev`. Installed app not rebuilt.
 - Step 3 done 2026-12-07: Casey ran `wrangler login`; KV namespace created, relay deployed at `https://tossover-relay.tossover-relay.workers.dev`, PUBLIC_URL set, `PhoneRelay.builtIn` set, app rebuilt and installed. e2e (36 checks) and Swift pickup pass against the public address. Deploy also registered the account's workers.dev subdomain `tossover-relay` (wrangler did it non-interactively).
-- Local commits only; Casey has not decided when to push.
+- Pushed 007324c..96c59e4 to origin/main (Casey: push after deploy). Cloudflare account c24c0368… confirmed as the pawtrona.com account; keep the `tossover-relay` subdomain unless Casey asks to rename.
 
 ### Next step
 Casey adds the connector `https://tossover-relay.tossover-relay.workers.dev/mcp` in Claude (Settings → Connectors) and, if developer mode shows on Plus, in ChatGPT, with a pairing code from 连接手机 AI…; then a test from the phone. Privacy text on the product page changes when it ships.
