@@ -34,7 +34,14 @@ Note: use this as the opening quote
 
 ## Install
 
-Requires macOS 13 or later.
+Requires macOS 13 or later, on an Apple silicon or Intel Mac.
+
+**Download**
+
+1. Download `TossOver-0.3.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
+2. Move `TossOver.app` into your Applications folder and open it.
+3. macOS blocks it the first time, because the app is not notarized by Apple. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (On macOS 14 and earlier you can also right-click the app and choose Open.)
+4. TossOver explains the Screen Recording permission. Turn it on, then start TossOver again. Look for the paper-plane icon in the menu bar.
 
 **Build from source** (needs the Xcode command line tools: `xcode-select --install`):
 
@@ -66,18 +73,20 @@ Text recognition runs on your Mac. Captures stay in `~/TossOver/trays`; TossOver
 claude mcp add --scope user tossover -- "$HOME/Applications/TossOver.app/Contents/MacOS/tossover-mcp"
 ```
 
+(If the app is in `/Applications`, use `/Applications/TossOver.app/Contents/MacOS/tossover-mcp`.)
+
 Tools: `list_trays`, `get_tray` (marks the tray as fetched, so your next capture starts a new one), `mark_tray_fetched`. The server only reads `~/TossOver/trays`; it never deletes.
 
 ## Good to know
 
 - The interface is in Chinese or English, following your system language; change it in the menu under 语言 / Language.
-- ⌘⇧N is a global shortcut: while TossOver runs, other apps do not receive it (new folder in Finder, incognito window in Chrome).
+- The three shortcuts can be changed or switched off in the menu under Shortcuts…. They are global: while TossOver runs, other apps do not receive the same combination (by default ⌘⇧N: new folder in Finder, incognito window in Chrome).
 - Jump links (`#:~:text=`) work in Chrome, Edge, Safari and other browsers that support text fragments.
 - OCR cannot read keyboard symbols such as ⌘ and may miss a list number; the screenshot is always there for the agent to check.
 
 ## Development
 
-`./test.sh` checks the tray model, the text layout and the jump links without the screen. Working notes are in [docs/dev-notes.md](docs/dev-notes.md).
+`./build.sh --package` makes `dist/TossOver-<version>.zip` (universal binary, ad hoc signed). `./test.sh` checks the tray model, the text layout and the jump links without the screen. Working notes are in [docs/dev-notes.md](docs/dev-notes.md).
 
 ## License
 

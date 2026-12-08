@@ -34,7 +34,14 @@ TossOver 是一个 macOS 菜单栏小工具，给经常读文章、PDF、各种�
 
 ## 安装
 
-需要 macOS 13 或更新版本。
+需要 macOS 13 或更新版本，Apple 芯片和 Intel 的 Mac 都可以。
+
+**下载安装**
+
+1. 在 [Releases](https://github.com/kcaseymei/tossover/releases) 页面下载 `TossOver-0.3.zip` 并解压。
+2. 把 `TossOver.app` 拖进“应用程序”文件夹，打开它。
+3. 第一次打开会被 macOS 拦住，因为这个应用没有经过苹果公证。打开**系统设置 → 隐私与安全性**，往下找到提示，点**仍要打开**。（macOS 14 及更早版本也可以右键点应用选“打开”。）
+4. TossOver 会说明屏幕录制权限。打开权限后重新启动 TossOver，菜单栏里会出现纸飞机图标。
 
 **从源码构建**（需要 Xcode 命令行工具：`xcode-select --install`）：
 
@@ -66,18 +73,20 @@ git clone https://github.com/kcaseymei/tossover.git && cd tossover && ./build.sh
 claude mcp add --scope user tossover -- "$HOME/Applications/TossOver.app/Contents/MacOS/tossover-mcp"
 ```
 
+（应用放在 `/Applications` 时，路径换成 `/Applications/TossOver.app/Contents/MacOS/tossover-mcp`。）
+
 工具：`list_trays`、`get_tray`（会把这一盘标记为已取走，你下次截取就开新盘）、`mark_tray_fetched`。服务只读 `~/TossOver/trays`，从不删除。
 
 ## 需要知道的
 
 - 界面有中文和英文，跟随系统语言；在菜单的“语言 / Language”里可以改。
-- ⌘⇧N 是全局快捷键：TossOver 运行时其他应用收不到它（访达的新建文件夹、Chrome 的无痕窗口）。
+- 三个快捷键都可以在菜单的“快捷键…”里修改或关掉。它们是全局快捷键：TossOver 运行时其他应用收不到同一组合键（默认的 ⌘⇧N 会占掉访达的新建文件夹、Chrome 的无痕窗口）。
 - 跳转链接（`#:~:text=`）在 Chrome、Edge、Safari 等支持文本片段的浏览器里有效。
 - 文字识别认不了 ⌘ 这类键盘符号，偶尔会漏掉列表编号；截图始终在，agent 可以对照。
 
 ## 开发
 
-`./test.sh` 不需要屏幕，检查托盘模型、文字排版和跳转链接。工作笔记在 [docs/dev-notes.md](docs/dev-notes.md)。
+`./build.sh --package` 生成 `dist/TossOver-<版本>.zip`（通用二进制，临时签名）。`./test.sh` 不需要屏幕，检查托盘模型、文字排版和跳转链接。工作笔记在 [docs/dev-notes.md](docs/dev-notes.md)。
 
 ## 许可证
 

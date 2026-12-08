@@ -9,14 +9,12 @@ import Vision
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
-    var hotKeyRef: EventHotKeyRef?
     var busy = false
-    var basketHotKeyRef: EventHotKeyRef?
     var tray: Tray?
     let card = CaptureCard()
     let trayWindow = TrayWindow()
     var appBeforeCapture: NSRunningApplication?
-    var newTrayHotKeyRef: EventHotKeyRef?
+    let shortcutsWindow = ShortcutsWindow()
     var forceNewTray = false          // the next capture starts a new tray
     var previousItem: NSMenuItem!
     var openItem: NSMenuItem!
@@ -41,7 +39,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.image?.isTemplate = true
         statusItem.button?.imagePosition = .imageLeft
         buildMenu()
-        registerHotKey()
+        Hotkeys.shared.onPress = { [weak self] action in
+            switch action {
+            case .copyText: self?.grab()
+            case .addToTray: self?.grabToBasket()
+            case .newTray: self?.grabToNewTray()
+            }
+        }
+        Hotkeys.shared.registerAll()
+        shortcutsWindow.onChange = { [weak self] in self?.buildMenu(); self?.trayWindow.reload() }
         card.onChange = { [weak self] in self?.trayWindow.reload() }
         // The note is final when the card closes: refresh the hand-off text then. (Not on every
         // keystroke: Handy pastes through the clipboard and puts the old content back afterwards.)
@@ -83,14 +89,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Builds the menu in the current language (again after a language change).
     func buildMenu() {
         let menu = NSMenu()
-        menu.addItem(withTitle: L("框选识别文字  ⌘⇧2", "Box → copy text  ⌘⇧2"), action: #selector(grab), keyEquivalent: "")
-        menu.addItem(withTitle: L("框选放进收集盘  ⌘⇧1", "Box → add to tray  ⌘⇧1"), action: #selector(grabToBasket), keyEquivalent: "")
-        menu.addItem(withTitle: L("框选放进新的一盘  ⌘⇧N", "Box → start a new tray  ⌘⇧N"), action: #selector(grabToNewTray), keyEquivalent: "")
+        func item(_ a: HotkeyAction, _ sel: Selector) {
+            menu.addItem(withTitle: a.title + "  " + Hotkeys.shared.display(a), action: sel, keyEquivalent: "")
+        }
+        item(.copyText, #selector(grab))
+        item(.addToTray, #selector(grabToBasket))
+        item(.newTray, #selector(grabToNewTray))
         openItem = menu.addItem(withTitle: "", action: #selector(openBasket), keyEquivalent: "")
         previousItem = menu.addItem(withTitle: "", action: #selector(reopenPrevious), keyEquivalent: "")
         menu.addItem(.separator())
         fullTextItem = menu.addItem(withTitle: L("剪贴板放全文（不勾 = 放托盘文件路径）", "Clipboard gets the full text (off = the tray file path)"), action: #selector(toggleFullText), keyEquivalent: "")
         menu.addItem(.separator())
+        menu.addItem(withTitle: L("快捷键…", "Shortcuts…"), action: #selector(showShortcuts), keyEquivalent: "")
         menu.addItem(withTitle: L("使用说明和权限…", "How to use and permissions…"), action: #selector(showGuide), keyEquivalent: "")
         menu.addItem(withTitle: L("允许读取本地文件路径…", "Allow reading local file paths…"), action: #selector(askAccessibility), keyEquivalent: "")
         loginItem = menu.addItem(withTitle: L("开机自动启动", "Start at login"), action: #selector(toggleLogin), keyEquivalent: "")
@@ -122,14 +132,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// What the shortcuts do and which permissions macOS will ask for. Shown on first launch
     /// (while Screen Recording is not granted yet) and from the menu.
+    @objc func showShortcuts() { shortcutsWindow.show() }
+
     @objc func showGuide() {
         let granted = CGPreflightScreenCaptureAccess()
+        let k1 = Hotkeys.shared.display(.addToTray), k2 = Hotkeys.shared.display(.copyText), kN = Hotkeys.shared.display(.newTray)
+        let menuWord = L("（菜单）", "(menu)")
+        func key(_ k: String) -> String { k.isEmpty ? menuWord : k }
         let alert = NSAlert()
         alert.messageText = L("TossOver 怎么用", "How TossOver works")
         alert.informativeText = L("""
-            ⌘⇧1  框选一块屏幕 → 文字、截图和来源放进收集盘，右下角的卡片可以写批注（打字或语音输入）。剪贴板里会自动放好一行，粘贴给 Claude Code 等 agent 即可。
-            ⌘⇧2  框选一块屏幕 → 只把文字复制到剪贴板。
-            ⌘⇧N  同 ⌘⇧1，但新开一盘。
+            \(key(k1))  框选一块屏幕 → 文字、截图和来源放进收集盘，右下角的卡片可以写批注（打字或语音输入）。剪贴板里会自动放好一行，粘贴给 Claude Code 等 agent 即可。
+            \(key(k2))  框选一块屏幕 → 只把文字复制到剪贴板。
+            \(key(kN))  同上一种放进收集盘，但新开一盘。
+            快捷键可以在菜单的“快捷键…”里改。
 
             需要的权限：
             • 屏幕录制（必须）：用来截取你框选的区域。\(granted ? "已允许。" : "还没允许：点下面的按钮，在系统设置里打开 TossOver，然后重新启动它。")
@@ -138,9 +154,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
             文字识别在本机完成，内容只保存在 ~/TossOver/trays。
             """, """
-            ⌘⇧1  Box part of the screen → its text, a screenshot and the source go into the tray; the card bottom-right takes a note (typed or dictated). The clipboard gets one line to paste into Claude Code or another agent.
-            ⌘⇧2  Box part of the screen → only copy the text.
-            ⌘⇧N  Like ⌘⇧1, but starts a new tray.
+            \(key(k1))  Box part of the screen → its text, a screenshot and the source go into the tray; the card bottom-right takes a note (typed or dictated). The clipboard gets one line to paste into Claude Code or another agent.
+            \(key(k2))  Box part of the screen → only copy the text.
+            \(key(kN))  Add to the tray as above, but start a new tray.
+            Change the shortcuts in the menu under Shortcuts….
 
             Permissions:
             • Screen Recording (required): to capture the area you box. \(granted ? "Granted." : "Not granted yet: use the button below, turn TossOver on in System Settings, then start it again.")
@@ -171,36 +188,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func refreshLoginItem() {
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-    }
-
-    func registerHotKey() {
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        let selfPtr = Unmanaged.passUnretained(self).toOpaque()
-        InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
-            let me = Unmanaged<AppDelegate>.fromOpaque(userData!).takeUnretainedValue()
-            var hk = EventHotKeyID()
-            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
-                              nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
-            DispatchQueue.main.async {
-                switch hk.id {
-                case 2: me.grabToBasket()
-                case 3: me.grabToNewTray()
-                default: me.grab()
-                }
-            }
-            return noErr
-        }, 1, &spec, selfPtr, nil)
-        let id = EventHotKeyID(signature: OSType(0x54475242), id: 1) // "TGRB"
-        RegisterEventHotKey(UInt32(kVK_ANSI_2), UInt32(cmdKey | shiftKey), id,
-                            GetApplicationEventTarget(), 0, &hotKeyRef)
-        let id2 = EventHotKeyID(signature: OSType(0x54475242), id: 2)
-        RegisterEventHotKey(UInt32(kVK_ANSI_1), UInt32(cmdKey | shiftKey), id2,
-                            GetApplicationEventTarget(), 0, &basketHotKeyRef)
-        // ⌘⇧N (Casey's choice, 2026-12-07): capture into a new tray. While TossOver runs,
-        // other apps no longer get ⌘⇧N (new folder in Finder, incognito window in Chrome).
-        let id3 = EventHotKeyID(signature: OSType(0x54475242), id: 3)
-        RegisterEventHotKey(UInt32(kVK_ANSI_N), UInt32(cmdKey | shiftKey), id3,
-                            GetApplicationEventTarget(), 0, &newTrayHotKeyRef)
     }
 
     @objc func openBasket() { trayWindow.tray = forceNewTray ? nil : tray; trayWindow.show() }

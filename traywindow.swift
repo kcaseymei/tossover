@@ -23,7 +23,7 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
         titleField.stringValue = tray?.meta.title ?? ""
         titleField.isEnabled = tray != nil
         textView.isEditable = tray != nil
-        let new = tray?.text ?? L("盘里还没有材料。按 ⌘⇧1 框选第一段。", "The tray is empty. Press ⌘⇧1 and box the first passage.")
+        let new = tray?.text ?? L("盘里还没有材料。按 \(Hotkeys.shared.display(.addToTray)) 框选第一段。", "The tray is empty. Press \(Hotkeys.shared.display(.addToTray)) and box the first passage.")
         if textView.string != new {
             let sel = textView.selectedRange()
             textView.string = new
