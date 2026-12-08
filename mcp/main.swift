@@ -124,7 +124,7 @@ while let line = readLine(strippingNewline: true) {
         reply([
             "protocolVersion": params["protocolVersion"] as? String ?? "2024-11-05",
             "capabilities": ["tools": [String: Any]()],
-            "serverInfo": ["name": "tossover", "version": "0.5.3"],
+            "serverInfo": ["name": "tossover", "version": "0.6.0"],
         ])
     case "ping":
         reply([:])

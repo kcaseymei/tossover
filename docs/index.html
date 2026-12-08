@@ -379,7 +379,7 @@ Note: use this as the opening quote
         <tr><td>⌘⇧1</td><td><span class="en">Box → add to the tray, with a note card</span><span class="zh">框选 → 放进收集盘，弹出批注卡片</span></td></tr>
         <tr><td>⌘⇧2</td><td><span class="en">Box → copy only the text</span><span class="zh">框选 → 只复制文字</span></td></tr>
         <tr><td>⌘⇧N</td><td><span class="en">Box → start a new tray</span><span class="zh">框选 → 新开一盘</span></td></tr>
-        <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All three can be changed in the menu.</span><span class="zh">三个都可以在菜单里改。</span></td></tr>
+        <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All three can be changed in Settings.</span><span class="zh">三个都可以在“设置”里改。</span></td></tr>
       </table>
     </div>
   </section>
@@ -389,6 +389,7 @@ Note: use this as the opening quote
     <details><summary><span class="en">Is it free?</span><span class="zh">免费吗？</span></summary><p><span class="en">Yes. TossOver is free and open source under the MIT license. There is no account and no paid tier.</span><span class="zh">免费。TossOver 开源，采用 MIT 许可证，不需要账号，也没有付费版。</span></p></details>
     <details><summary><span class="en">Which permissions does it need?</span><span class="zh">需要哪些权限？</span></summary><p><span class="en">Screen Recording is required, to read the area you box. Automation is asked the first time you capture in a browser, to read the page address. Accessibility is optional, to read the file path of a PDF or document. It does not use the microphone.</span><span class="zh">必须的只有屏幕录制，用来读取你框选的区域。第一次在浏览器里框选时会问“自动化”权限，用来读取网页地址。“辅助功能”是可选的，用来读取 PDF 等文档的文件路径。它不使用麦克风。</span></p></details>
     <details><summary><span class="en">Does anything leave my Mac?</span><span class="zh">内容会上传吗？</span></summary><p><span class="en">No. Text is read on your Mac by Apple’s built-in recognition, and trays are plain files in ~/TossOver. TossOver makes no network connection. Your content goes to an agent only when you paste it or the agent fetches it.</span><span class="zh">不会。文字由 macOS 自带的识别功能在本机读出，收集盘就是 ~/TossOver 里的普通文件。TossOver 不联网。只有你粘贴出去，或 agent 来取的时候，内容才会交给 agent。</span></p></details>
+    <details><summary><span class="en">Where are my trays kept, and are they cleaned up?</span><span class="zh">托盘存在哪儿？会自动清理吗？</span></summary><p><span class="en">Only on your Mac, in ~/TossOver/trays, one folder per tray: tray.md holds the text, next to the screenshots. By default, screenshots go to the Trash after 30 days and whole trays after a year. Once the screenshots are gone the text stays, so agents can still search it, but charts and tables keep only the recognized text. Once a tray is gone, agents can no longer find it. You can pick other times or keep everything in Settings → Trays, which says under each choice what you lose. The tray in use is never touched, and nothing is deleted outright: you can drag things back from the Trash until you empty it.</span><span class="zh">只存在你的 Mac 上：~/TossOver/trays，一盘一个文件夹，文字在 tray.md 里，旁边是截图。默认截图 30 天后移到废纸篓，整盘一年后移到废纸篓。截图清掉后文字还在，agent 还能搜到，但图表、表格只剩识别出的文字；整盘清掉后，agent 就找不到了。在“设置 → 托盘”里可以改时间或全部留着，每个选项下面都写明会失去什么。正在用的这盘不会被清理，也从不直接删除：清空废纸篓之前都能拖回来。</span></p></details>
     <details><summary><span class="en">Which Macs are supported?</span><span class="zh">支持哪些 Mac？</span></summary><p><span class="en">macOS 13 or later, Apple silicon or Intel. So far it is tested on one Apple silicon Mac. If it fails on yours, please open an issue on GitHub.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。目前只在一台 Apple 芯片的 Mac 上测试过。如果在你的 Mac 上有问题，请到 GitHub 提 issue。</span></p></details>
     <details><summary><span class="en">How does it reach my agent?</span><span class="zh">怎么交给 agent？</span></summary><p><span class="en">Two ways. After each capture the clipboard holds one line with the tray’s path, so you paste it into Claude Code, Codex, Cursor or any agent that can read files. Or choose “Connect to an agent…” in the menu: TossOver shows what it will change in Claude Code, Codex or Cursor, and after you confirm, the agent fetches the latest tray itself and can search older ones.</span><span class="zh">两种方式。每次框选后，剪贴板里是一行带收集盘路径的话，粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。也可以在菜单里选“连接到 agent…”：TossOver 先告诉你会改 Claude Code、Codex 或 Cursor 的哪里，你确认后，agent 就能自己来取最新的一盘，也能搜索以前的盘。</span></p></details>
   </section>
@@ -408,7 +409,7 @@ Note: use this as the opening quote
 (function () {
   var body = document.body, screen = document.getElementById('screen');
   // Bump these for a new release: every download link and button label on the page follows.
-  var RELEASE = { version: '0.5.3', size: '0.7 MB' };
+  var RELEASE = { version: '0.6.0', size: '0.8 MB' };
   document.querySelectorAll('a.dl').forEach(function (a) {
     a.href = 'https://github.com/kcaseymei/tossover/releases/download/v' + RELEASE.version + '/TossOver-' + RELEASE.version + '.zip';
   });

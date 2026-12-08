@@ -6,7 +6,7 @@
 # Bundle id: app.tossover.TossOver (was local.casey.textgrab until 2026-12-07; permissions are tied to it).
 set -e
 cd "$(dirname "$0")"
-VERSION="0.5.3"
+VERSION="0.6.0"
 MIN_OS="13.0"
 SOURCES=(main.swift format.swift source.swift tray.swift traywindow.swift card.swift hotkeys.swift connect.swift connectwindow.swift dot.swift cleanup.swift settingswindow.swift)
 
