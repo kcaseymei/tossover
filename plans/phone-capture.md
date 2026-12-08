@@ -51,6 +51,7 @@ TossOver today promises that it sends nothing anywhere. Option 2 changes that. H
 - 2026-12-07, Casey: the Cloudflare account exists (the same one as pawtrona.com).
 - 2026-12-07, Casey: the first version connects Claude and ChatGPT together, to try both.
 - 2026-12-07, Casey: the relay is acceptable. The privacy promise changes to the wording under "Privacy wording": phone notes are encrypted, held until the Mac picks them up, then deleted. Protecting user privacy stays the main promise.
+- 2026-12-07, Casey: phone capture ships as version 0.7.0 (the public 0.6.1 has no phone feature; the local build also called 0.6.1 does). Release it only after the phone test works, together with the product page and privacy text update.
 
 ## Build plan (2026-12-07, phone relay session)
 
