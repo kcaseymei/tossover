@@ -96,6 +96,21 @@ h1 em { font-style: normal; color: var(--accent); }
 .keys { position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%) scale(.9); display: flex; gap: .4em; opacity: 0; transition: opacity .25s, transform .25s; z-index: 6; }
 .keys kbd { font: 600 1.5em -apple-system, sans-serif; background: var(--ink); color: var(--bg); border-radius: .35em; padding: .25em .55em; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .screen.s-keys .keys { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+/* The floating dot, as in the app: the plane flies off when a capture starts and lands with a ring once it is handed off. */
+.fdot { position: absolute; right: 2.2%; top: 36%; width: 3.3em; height: 3.3em; z-index: 9; filter: drop-shadow(0 .15em .3em rgba(0,0,0,.35)); }
+.fdot svg { width: 100%; height: 100%; overflow: visible; }
+.fdot .plane, .fdot .ring, .fdot .trail { transform-box: fill-box; transform-origin: center; }
+.fdot .plane { transition: transform .55s cubic-bezier(.55,-.35,.75,.45), opacity .55s ease-in; }
+.fdot.away .plane { transform: translate(40%, -330%) rotate(30deg) scale(1.5); opacity: 0; }
+.fdot .trail { opacity: 0; }
+.fdot.away .trail { animation: fdot-trail .9s ease-out; }
+.fdot.land .plane { animation: fdot-land .5s ease-out; }
+.fdot .ring { opacity: 0; }
+.fdot.land .ring { animation: fdot-ring .65s ease-out .35s; }
+@keyframes fdot-trail { 0%, 20% { opacity: 0; } 45% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes fdot-land { from { transform: translate(-160%, 170%) rotate(15deg) scale(1.4); opacity: 0; } 70% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes fdot-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fdot .plane { transition: none; } .fdot.away .trail, .fdot.land .plane, .fdot.land .ring { animation: none; } }
 
 .card { position: absolute; right: 2.5%; bottom: 4%; width: 37%; background: var(--panel); border: 1px solid var(--line); border-radius: .9em; box-shadow: 0 12px 34px rgba(0,0,0,.22); padding: .8em 1em 1em; opacity: 0; transform: translateY(1.2em); transition: opacity .35s, transform .35s; z-index: 7; }
 .screen.s-card .card, .screen.s-note .card { opacity: 1; transform: none; }
@@ -243,6 +258,15 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       <div class="selbox" id="sel"></div>
       <div class="cursor" id="cursor"></div>
       <div class="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>1</kbd></div>
+      <div class="fdot" id="fdot" aria-hidden="true"><svg viewBox="0 0 1024 1024">
+        <circle class="ring" cx="512" cy="512" r="500" fill="none" stroke="#f08a52" stroke-width="28"/>
+        <circle cx="512" cy="512" r="500" fill="#1b1a18" stroke="rgba(255,255,255,.22)" stroke-width="14"/>
+        <g transform="translate(512 512) scale(.772) translate(-475 -535)">
+          <path class="trail" d="M760 300 Q 900 0 960 -620" fill="none" stroke="#f08a52" stroke-width="22" stroke-linecap="round" stroke-dasharray="20 60"/>
+          <path d="M345,330 L215,330 L215,460 M345,810 L215,810 L215,680 M565,810 L695,810 L695,680" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+          <g class="plane"><g transform="translate(395,120) scale(21)"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></g></g>
+        </g>
+      </svg></div>
       <div class="card">
         <div class="hd"><span><span class="en">New tray · item 1 · Where attention goes</span><span class="zh">新开一盘 · 材料 1 · 注意力去了哪里</span></span><span>✕</span></div>
         <div class="first" id="first"></div>
@@ -455,9 +479,10 @@ Note: use this as the opening quote
     $('paste').textContent = ''; $('agent').innerHTML = '';
     sel.style.transition = 'none'; sel.style.opacity = 0; cur.style.opacity = 0;
     state(); step(1);
+    var dot = $('fdot'); dot.className = 'fdot';
     var r = rectOf($('target')), pad = 1;
     // 1. shortcut, then drag a box over the passage
-    later(600, function () { state('s-keys'); });
+    later(600, function () { state('s-keys'); dot.className = 'fdot away'; });
     later(1500, function () {
       state();
       cur.style.transition = 'none'; cur.style.left = (r.l - pad - 1) + '%'; cur.style.top = (r.t - pad - 1.5) + '%'; cur.style.opacity = 1;
@@ -485,7 +510,7 @@ Note: use this as the opening quote
     later(5600, function () { state('s-card'); type($('note'), t.note, 28); });
     // 3. paste into the agent
     later(7300, function () { $('hand').classList.add('press'); });
-    later(7600, function () { $('hand').classList.remove('press'); state('s-agent', 's-paste'); step(3); });
+    later(7600, function () { $('hand').classList.remove('press'); state('s-agent', 's-paste'); step(3); dot.className = 'fdot land'; });
     later(8300, function () { $('paste').textContent = t.paste; });
     later(9000, function () { state('s-agent'); });
     t.agent.forEach(function (line, i) {
