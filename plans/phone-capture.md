@@ -48,11 +48,12 @@ TossOver today promises that it sends nothing anywhere. Option 2 changes that. H
 ## Decided
 
 - 2026-12-07, Casey: the relay runs on Cloudflare Workers (one provider, commercial use allowed on the free plan, built-in KV storage and OAuth provider). Vercel + Supabase was the alternative.
+- 2026-12-07, Casey: the Cloudflare account exists (the same one as pawtrona.com).
+- 2026-12-07, Casey: the first version connects Claude and ChatGPT together, to try both.
 
 ## Open questions
 
 - Is the relay acceptable, given the current privacy promise?
-- First version: Claude only, or Claude and ChatGPT together?
 
 ## Sources
 
