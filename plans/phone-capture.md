@@ -50,6 +50,9 @@ TossOver today promises that it sends nothing anywhere. Option 2 changes that. H
 - 2026-12-07, Casey: the relay runs on Cloudflare Workers (one provider, commercial use allowed on the free plan, built-in KV storage and OAuth provider). Vercel + Supabase was the alternative.
 - 2026-12-07, Casey: no user accounts for now; a pairing code from the Mac stands in.
 - 2026-12-08, Casey: the first version for users is the relay (option 2). Before building it, review the whole product direction.
+- 2026-12-08, Casey, after the review: build in two steps. Step 1 is for Casey only (her own Cloudflare account, a long random URL as the key, no pairing, no multi-user); use it for one or two weeks. Step 2, for other users, comes only if step 1 is used often.
+- 2026-12-08, Casey: the relay is off by default; users turn it on. TossOver keeps "only on your Mac by default".
+- 2026-12-08, Casey: TossOver is a free open-source portfolio project and Casey's own tool for now; validate before anything paid.
 - 2026-12-07, Casey: the Cloudflare account exists (the same one as pawtrona.com).
 - 2026-12-07, Casey: the first version connects Claude and ChatGPT together, to try both.
 - 2026-12-07, Casey: the relay is acceptable. The privacy promise changes to the wording under "Privacy wording": phone notes are encrypted, held until the Mac picks them up, then deleted. Protecting user privacy stays the main promise.
