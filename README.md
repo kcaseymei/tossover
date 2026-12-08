@@ -47,7 +47,7 @@ Requires macOS 13 or later, on an Apple silicon or Intel Mac.
 
 **Download**
 
-1. Download `TossOver-0.3.1.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
+1. Download `TossOver-0.3.2.zip` from the [Releases](https://github.com/kcaseymei/tossover/releases) page and unzip it.
 2. Move `TossOver.app` into your Applications folder and open it.
 3. macOS blocks it the first time, because the app is not notarized by Apple. Click **Done** (not Move to Trash), then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (On macOS 14 and earlier you can also right-click the app and choose Open.)
 4. TossOver explains the Screen Recording permission. Turn it on, then start TossOver again. Look for the paper-plane icon in the menu bar.

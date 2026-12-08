@@ -2,7 +2,36 @@
 // It shows the first recognized line (click it to edit the text) and a note field that
 // takes the keyboard, so Handy (hold Right Option) pastes a spoken note into it.
 // Left alone it closes after 6 seconds and the keyboard goes back to the app in front before.
+// It stays while you speak: Option held (Handy push-to-talk) or a microphone in use (any dictation tool).
 import AppKit
+import CoreAudio
+
+/// Whether some app is using a microphone right now (Handy, macOS Dictation, …).
+/// Only asks Core Audio whether an input device is running; nothing is recorded and no permission is needed.
+enum Mic {
+    static func inUse() -> Bool {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == noErr, size > 0 else { return false }
+        var devices = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(system, &addr, 0, nil, &size, &devices) == noErr else { return false }
+        for d in devices {
+            // Input devices only: speakers playing music must not count.
+            var streams = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams,
+                                                     mScope: kAudioObjectPropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
+            var streamSize: UInt32 = 0
+            guard AudioObjectGetPropertyDataSize(d, &streams, 0, nil, &streamSize) == noErr, streamSize > 0 else { continue }
+            var running = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+                                                     mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            var on: UInt32 = 0
+            var onSize = UInt32(MemoryLayout<UInt32>.size)
+            if AudioObjectGetPropertyData(d, &running, 0, nil, &onSize, &on) == noErr, on != 0 { return true }
+        }
+        return false
+    }
+}
 
 /// A menu-bar app has no Edit menu, so ⌘V / ⌘C / ⌘X / ⌘A / ⌘Z would do nothing in its text fields.
 /// Handy pastes dictation with ⌘V, so the panels route these keys to the focused field themselves.
@@ -45,6 +74,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     private var timer: Timer?
     private var deadline = Date()
     private var pinned = false    // the text editor is open: stay until dismissed
+    private var micBusyAtShow = false   // a microphone was already in use (a call, an always-on tool): ignore it
 
     private var header: NSTextField!
     private var firstLine: NSButton!
@@ -70,6 +100,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         editorScroll.isHidden = true
         note.stringValue = ""
         pinned = false
+        micBusyAtShow = Mic.inUse()
         copyButton.title = Self.copyTitle
         layout()
         // The panel takes the keyboard without making TossOver the active app, so the app
@@ -143,6 +174,11 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         if CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate) {
             deadline = max(deadline, now.addingTimeInterval(Self.afterSpeaking))
         }
+        // A microphone switched on after the card appeared = dictation (Handy toggle mode, macOS Dictation…).
+        // While it is on, keep the card; after it stops, the same wait for the paste as above.
+        let mic = Mic.inUse()
+        if mic && !micBusyAtShow { deadline = max(deadline, now.addingTimeInterval(Self.afterSpeaking)) }
+        if !mic { micBusyAtShow = false }
         if p.frame.contains(NSEvent.mouseLocation) { deadline = max(deadline, now.addingTimeInterval(1.5)) }
         if now > deadline { close(returnFocus: true) }
     }
