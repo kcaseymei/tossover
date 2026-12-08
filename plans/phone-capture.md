@@ -52,6 +52,45 @@ TossOver today promises that it sends nothing anywhere. Option 2 changes that. H
 - 2026-12-07, Casey: the first version connects Claude and ChatGPT together, to try both.
 - 2026-12-07, Casey: the relay is acceptable. The privacy promise changes to the wording under "Privacy wording": phone notes are encrypted, held until the Mac picks them up, then deleted. Protecting user privacy stays the main promise.
 
+## Build plan (2026-12-07, phone relay session)
+
+Agent choices are marked *(agent)*; Casey can overturn them.
+
+### Relay Worker (`relay/`)
+
+- **One Worker, two kinds of callers.** Phone AIs call `/mcp` with an OAuth token. The Mac calls `/mac/*` with its own mailbox token.
+- **MCP:** Streamable HTTP, stateless JSON replies, one tool `save_to_tossover(title, content)`. Handwritten JSON-RPC (initialize, tools/list, tools/call), no MCP SDK *(agent: fewer dependencies)*.
+- **OAuth = pairing.** `@cloudflare/workers-oauth-provider` handles client registration, tokens and metadata. Its consent page is ours: it asks for the pairing code shown on the Mac. A valid code finishes the grant with the mailbox id in the token. No user accounts, no email, no password.
+- **Mailbox:** one Durable Object (SQLite, free plan) per Mac *(agent: KV list costs 1 write-quota unit per call and is only eventually consistent; a Durable Object is consistent and cheap to poll)*. KV holds only OAuth data and pairing codes.
+- **Encryption to a Mac key.** The Mac makes an X25519 key pair; only the public key goes to the relay. Each note is sealed on arrival: fresh X25519 key → HKDF-SHA256 → AES-256-GCM. The relay stores only the sealed box. Plain text exists only in memory while the request runs.
+- **Delete after pickup.** The Mac fetches sealed notes, files them, then acknowledges; the mailbox deletes them. Notes not picked up within 30 days are deleted.
+- **Abuse limits** *(agent numbers)*: title ≤ 200 characters, content ≤ 100 KB, ≤ 200 notes waiting, ≤ 300 saves a day per mailbox; pairing codes are 8 characters, valid 10 minutes, single use; 10 wrong codes per IP address per 10 minutes lock that address out; new mailboxes ≤ 20 a day per IP address.
+- **Unpair:** the Mac deletes its mailbox; tokens that point to it stop working.
+
+### Mac side
+
+- `phone.swift` (Foundation + CryptoKit): key pair in `~/Library/Application Support/TossOver/phone.json` (mode 600) *(agent: a file, not the Keychain, so ad hoc signed updates don't trigger Keychain prompts)*; register, pairing code, fetch, open, file, acknowledge, unpair.
+- Menu item **连接手机 AI…** opens a window: the connector address, a pairing code with a countdown, steps for Claude and ChatGPT; when connected, the last pickup and 断开.
+- Pickup: every 60 seconds while connected, and when the menu opens. Each phone note becomes its own tray: title `<date> · <note title>`, source `Claude (手机)` / `ChatGPT (手机)`, no screenshot. Agents see it through `list_trays` / `get_tray` as usual.
+- Relay address: built in after deploy; `TOSSOVER_RELAY` environment variable or the `relayURL` setting overrides it (local testing against `wrangler dev`).
+
+### ChatGPT path (checked 2026-12-07)
+
+OpenAI's developer docs list Plus and Pro as eligible for developer mode (web: Settings → Apps → Advanced settings → Developer mode). Community reports from Sep–Oct 2026 say the toggle is missing for some Plus/Pro accounts and that write tools may be limited outside Business/Enterprise/Edu. Not verified on Casey's account. Before relying on it, Casey opens that setting on her Plus account. If it is missing or the tool is greyed out, the ChatGPT path waits for the app directory submission (review).
+
+### Status (2026-12-07)
+
+- Done and tested locally under `npx wrangler dev`: the relay (`relay/`, `node relay/test/e2e.mjs`: 36 checks: pairing, OAuth, MCP, encryption, pickup and delete, separate mailboxes, unpair) and the Mac pickup (`relay/test/mac-pickup.sh`: CryptoKit opens what the Worker sealed; the note becomes a tray). The 连接手机 AI… window was run in demo mode (`TOSSOVER_DEMO=phone TOSSOVER_DEMO_CODE=1 TOSSOVER_RELAY=http://127.0.0.1:8787`): the code button, pairing and the 60-second pickup worked.
+- Not done: deploy, the real relay address in `PhoneRelay.builtIn`, adding the connectors, Claude and ChatGPT on a real phone, the installed app (not rebuilt yet). Until `builtIn` is set the window says the relay is not online yet.
+
+### Order
+
+1. Relay with tests under `wrangler dev` (no deploy).
+2. Mac `phone.swift` with a test that picks a note up from the local relay into a temporary tray folder.
+3. Menu item and window (app builds; not installed until Casey wants to try it).
+4. Stop: Casey runs `npx wrangler login` and the deploy; she adds the connector in Claude and ChatGPT.
+5. Product page privacy text changes when the feature ships.
+
 ## Open questions
 
 

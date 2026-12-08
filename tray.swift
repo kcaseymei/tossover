@@ -127,7 +127,7 @@ enum TrayStore {
         if let u = c.url { lines.append(L("来源：", "Source: ") + u) }
         if let j = c.jumpLink { lines.append(L("跳到原文：", "Jump to passage: ") + j) }
         if let f = c.filePath { lines.append(L("文件：", "File: ") + f) }
-        lines.append(L("截图：", "Screenshot: ") + c.shot)
+        if !c.shot.isEmpty { lines.append(L("截图：", "Screenshot: ") + c.shot) }   // phone notes have none
         if c.imageFirst { lines.append(L(TrayStore.imageFirstMarks[0], TrayStore.imageFirstMarks[1])) }
         lines.append("")
         if c.text.isEmpty {
@@ -363,10 +363,11 @@ final class Tray {
     var nextShot: URL { dir.appendingPathComponent("\(meta.count + 1).png") }
 
     /// Adds a capture (its `n` and `shot` are filled in here) and returns it.
+    /// `withShot: false` for text without a screenshot (notes saved from a phone AI).
     @discardableResult
-    func add(_ capture: Capture, now: Date = Date()) -> Capture {
+    func add(_ capture: Capture, now: Date = Date(), withShot: Bool = true) -> Capture {
         var c = capture
-        c.shot = nextShot.path
+        c.shot = withShot ? nextShot.path : ""
         meta.count += 1
         c.n = meta.count
         meta.lastCapture = now

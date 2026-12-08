@@ -1,0 +1,17 @@
+// TossOver phone relay. Local: `npx wrangler dev`. Deploy needs Casey's `npx wrangler login`
+// and a real KV namespace id (see README.md).
+{
+  "name": "tossover-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-01",
+  // The relay's public address, without a trailing slash. Set to the workers.dev URL before deploying.
+  "vars": { "PUBLIC_URL": "http://127.0.0.1:8787" },
+  "kv_namespaces": [
+    // Replace with the id from `npx wrangler kv namespace create OAUTH_KV` before deploying.
+    { "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "MAILBOX", "class_name": "Mailbox" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Mailbox"] }]
+}

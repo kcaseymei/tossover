@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")"
 VERSION="0.6.1"
 MIN_OS="13.0"
-SOURCES=(main.swift format.swift source.swift tray.swift traywindow.swift card.swift hotkeys.swift connect.swift connectwindow.swift dot.swift cleanup.swift settingswindow.swift)
+SOURCES=(main.swift format.swift source.swift tray.swift traywindow.swift card.swift hotkeys.swift connect.swift connectwindow.swift dot.swift cleanup.swift settingswindow.swift phone.swift phonewindow.swift)
 
 if [[ "$1" == "--package" ]]; then
   APP="dist/TossOver.app"

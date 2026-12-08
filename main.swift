@@ -21,6 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     lazy var settingsWindow = SettingsWindow(shortcuts: shortcutsWindow)
     var cleanupTimer: Timer?
     let connectWindow = ConnectWindow()
+    let phoneWindow = PhoneWindow()
+    var phoneTimer: Timer?
+    var phoneBusy = false
+    var phoneLastTry = Date.distantPast
     let dot = FloatingDot()
     var forceNewTray = false          // the next capture starts a new tray
     var clipboardHeld = false         // the user copied one capture's text from the card: leave it until the next capture
@@ -96,6 +100,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.cleanUp(manual: false) }
             cleanupTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in self?.cleanUp(manual: false) }
         }
+        // Notes saved from a phone AI: picked up every minute while connected (phone.swift).
+        phoneWindow.onConnected = { [weak self] in self?.pickUpPhone() }
+        if !demo {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.pickUpPhone() }
+            phoneTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.pickUpPhone() }
+        }
         if !demo || ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "dot" { dot.update() }
         if !demo && !CGPreflightScreenCaptureAccess() { DispatchQueue.main.async { self.showGuide() } }
         if demo {
@@ -108,6 +118,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             addToTray(text: "You are not where you want to be because you are not the person who would be there.\n第二段中文。",
                       image: URL(fileURLWithPath: "/nonexistent.png"), source: s)
+            if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "phone" {   // look at the phone window (set TOSSOVER_RELAY)
+                card.close(returnFocus: false)
+                phoneWindow.show()
+                if ProcessInfo.processInfo.environment["TOSSOVER_DEMO_CODE"] != nil {   // press "Make a pairing code"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.phoneWindow.perform(Selector(("newCode"))) }
+                }
+                phoneTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.phoneLastTry = .distantPast; self?.pickUpPhone() }
+            }
             if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "connect" {   // look at the connect window
                 card.close(returnFocus: false)
                 connectWindow.show()
@@ -144,6 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         previousItem = menu.addItem(withTitle: "", action: #selector(reopenPrevious), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L("连接到 agent…", "Connect to an agent…"), action: #selector(showConnect), keyEquivalent: "")
+        menu.addItem(withTitle: L("连接手机 AI…", "Connect phone AI…"), action: #selector(showPhone), keyEquivalent: "")
         menu.addItem(.separator())
         // Clipboard, floating button, shortcuts, old-tray cleanup, start at login and language live in Settings.
         menu.addItem(withTitle: L("设置…", "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
@@ -162,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         card.reset()
         settingsWindow.reset()
         connectWindow.reset()
+        phoneWindow.reset()
         trayWindow.reset()
         buildMenu()
     }
@@ -198,6 +218,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     @objc func showConnect() { connectWindow.show() }
+    @objc func showPhone() { phoneWindow.show() }
+
+    /// Files notes waiting on the relay as trays. Quiet when not connected or offline.
+    func pickUpPhone() {
+        guard !phoneBusy, let link = PhoneRelay.load(), Date().timeIntervalSince(phoneLastTry) > 10 else { return }
+        phoneBusy = true; phoneLastTry = Date()
+        Task { @MainActor in
+            defer { phoneBusy = false }
+            guard let trays = try? await PhoneRelay.pickUp(link), !trays.isEmpty else { return }
+            flash(L("手机存来 \(trays.count) 条", "\(trays.count) from phone"))
+        }
+    }
 
     @objc func toggleDot() {
         FloatingDot.isHidden.toggle()
@@ -361,6 +393,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        pickUpPhone()
         func short(_ t: String) -> String { t.count > 36 ? String(t.prefix(36)) + "…" : t }
         // Name the current tray, so it is clear which one captures go into.
         if let t = tray, !forceNewTray {

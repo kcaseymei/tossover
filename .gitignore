@@ -3,3 +3,5 @@
 dist/
 .private/
 !assets/*.png
+relay/node_modules/
+relay/.wrangler/
