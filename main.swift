@@ -28,6 +28,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        // Settings saved under the old bundle id (local.casey.textgrab) move over once.
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: "migratedOldSettings") {
+            for (k, v) in defaults.persistentDomain(forName: "local.casey.textgrab") ?? [:] where defaults.object(forKey: k) == nil {
+                defaults.set(v, forKey: k)
+            }
+            defaults.set(true, forKey: "migratedOldSettings")
+        }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = NSImage(systemSymbolName: "paperplane", accessibilityDescription: "TossOver")
         statusItem.button?.image?.isTemplate = true

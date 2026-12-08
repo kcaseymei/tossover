@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Build TossOver.app into ~/Applications and (re)start it.
-# Bundle id stays local.casey.textgrab so macOS keeps the granted permissions.
+# Bundle id: app.tossover.TossOver (was local.casey.textgrab until 2026-12-07; permissions are tied to it).
 set -e
 cd "$(dirname "$0")"
 APP="$HOME/Applications/TossOver.app"
@@ -10,7 +10,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>local.casey.textgrab</string>
+  <key>CFBundleIdentifier</key><string>app.tossover.TossOver</string>
   <key>CFBundleName</key><string>TossOver</string>
   <key>CFBundleDisplayName</key><string>TossOver</string>
   <key>CFBundleExecutable</key><string>TossOver</string>
