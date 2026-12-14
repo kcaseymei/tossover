@@ -19,3 +19,7 @@ Casey gathers captures from several windows into one tray. Enter / Hand to AI on
    - ⌃⌥C: capture and copy the text only (C = copy), was ⌘⇧2
    Users who set their own shortcut keep it. Users on the old defaults (nothing stored, or a stored value equal to the old default) move to the new ones, once. If a new default is already one of the user's own shortcuts, that action keeps its old default.
 7. README (en/zh), in-app texts, menus and the product page copy are updated on the branch; the product page goes live only with the 0.7.0 release.
+
+## Public build without phone capture
+
+Casey, 2026-12-14: the public 0.7.0 does not include phone capture; it stays on her own Mac for about two weeks. `build.sh` builds phone capture only with `PHONE=1`: on by default for the local install (`./build.sh`), off by default for `./build.sh --package` (the public build). Without it, `phone.swift` and `phonewindow.swift` are left out, both "连接手机 AI…" menu items are compiled out, and nothing contacts the relay. `--package` stops with an error if the app or MCP binary contains the relay address or the phone menu text. The product page keeps "makes no network connection" and has no phone section.

@@ -13,7 +13,7 @@ final class FloatingDot: NSObject {
     var onOpenTray: (() -> Void)?
     var onHide: (() -> Void)?
     var onSettings: (() -> Void)?
-    var onPhone: (() -> Void)?
+    var onPhone: (() -> Void)?   // builds with PHONE only (build.sh)
     var onHandOff: (() -> Void)?
     var recentTrays: (() -> NSMenu)?   // 最近的盘, built by the app
 
@@ -167,7 +167,9 @@ final class FloatingDot: NSObject {
             let item = menu.addItem(withTitle: L("最近的盘", "Recent trays"), action: nil, keyEquivalent: "")
             item.submenu = recent
         }
+        #if PHONE
         add(L("连接手机 AI…", "Connect phone AI…"), #selector(openPhone))
+        #endif
         add(L("设置…", "Settings…"), #selector(openSettings))
         menu.addItem(.separator())
         add(L("隐藏悬浮按钮", "Hide floating button"), #selector(hideDot))

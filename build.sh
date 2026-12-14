@@ -8,7 +8,15 @@ set -e
 cd "$(dirname "$0")"
 VERSION="0.6.1"
 MIN_OS="13.0"
-SOURCES=(main.swift format.swift source.swift tray.swift traywindow.swift card.swift hotkeys.swift connect.swift connectwindow.swift dot.swift cleanup.swift settingswindow.swift phone.swift phonewindow.swift pdfpage.swift pdfopen.swift)
+SOURCES=(main.swift format.swift source.swift tray.swift traywindow.swift card.swift hotkeys.swift connect.swift connectwindow.swift dot.swift cleanup.swift settingswindow.swift pdfpage.swift pdfopen.swift)
+# Phone capture (relay) is in Casey's own build only, for now (Casey, 2026-12-14: not in the public 0.7.0).
+# PHONE=1 adds it; the default is on for the local install and off for --package (the public build).
+if [[ "$1" == "--package" ]]; then PHONE="${PHONE:-0}"; else PHONE="${PHONE:-1}"; fi
+FLAGS=()
+if [[ "$PHONE" == "1" ]]; then
+  SOURCES+=(phone.swift phonewindow.swift)
+  FLAGS=(-D PHONE)
+fi
 
 if [[ "$1" == "--package" ]]; then
   APP="dist/TossOver.app"
@@ -22,12 +30,17 @@ TMP="$(mktemp -d)"
 
 # One binary per processor type, then joined.
 for ARCH in arm64 x86_64; do
-  swiftc -O -target "$ARCH-apple-macos$MIN_OS" "${SOURCES[@]}" -o "$TMP/TossOver-$ARCH"
+  swiftc -O -target "$ARCH-apple-macos$MIN_OS" "${FLAGS[@]}" "${SOURCES[@]}" -o "$TMP/TossOver-$ARCH"
   # The MCP server for agents lives next to the app binary (see README, "MCP").
   swiftc -O -target "$ARCH-apple-macos$MIN_OS" mcp/main.swift tray.swift -o "$TMP/tossover-mcp-$ARCH"
 done
 lipo -create "$TMP/TossOver-arm64" "$TMP/TossOver-x86_64" -output "$APP/Contents/MacOS/TossOver"
 lipo -create "$TMP/tossover-mcp-arm64" "$TMP/tossover-mcp-x86_64" -output "$APP/Contents/MacOS/tossover-mcp"
+# A build without phone capture must not even contain the relay's address or the phone menu text.
+if [[ "$PHONE" != "1" ]] && grep -a -q -e "workers.dev" -e "tossover-relay" -e "连接手机" -e "Connect phone" "$APP/Contents/MacOS/TossOver" "$APP/Contents/MacOS/tossover-mcp"; then
+  echo "error: the build without phone capture contains the relay address or the phone menu item"; exit 1
+fi
+echo "Phone capture: $([[ "$PHONE" == "1" ]] && echo on || echo off)"
 rm -rf "$TMP"
 
 cat > "$APP/Contents/Info.plist" <<PLIST

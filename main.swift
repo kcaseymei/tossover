@@ -21,7 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     lazy var settingsWindow = SettingsWindow(shortcuts: shortcutsWindow)
     var cleanupTimer: Timer?
     let connectWindow = ConnectWindow()
+    // Phone capture (phone.swift, phonewindow.swift) is only in builds made with PHONE=1 (build.sh):
+    // Casey's own build has it; the public build does not show it and never contacts the relay.
+    #if PHONE
     let phoneWindow = PhoneWindow()
+    #endif
     var phoneTimer: Timer?
     var phoneBusy = false
     var phoneLastTry = Date.distantPast
@@ -85,7 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dot.onOpenTray = { [weak self] in self?.openBasket() }
         dot.onHide = { [weak self] in self?.toggleDot() }
         dot.onSettings = { [weak self] in self?.showSettings() }
+        #if PHONE
         dot.onPhone = { [weak self] in self?.showPhone() }
+        #endif
         dot.onHandOff = { [weak self] in self?.handOff() }
         dot.recentTrays = { [weak self] in self?.recentTraysMenu() ?? NSMenu() }
         settingsWindow.onLogin = { [weak self] in self?.toggleLogin() }
@@ -101,8 +107,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             cleanupTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in self?.cleanUp(manual: false) }
         }
         // Notes saved from a phone AI: picked up every minute while connected (phone.swift).
+        #if PHONE
         phoneWindow.onConnected = { [weak self] in self?.pickUpPhone() }
-        if !demo {
+        #endif
+        if !demo && Self.hasPhone {
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.pickUpPhone() }
             phoneTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.pickUpPhone() }
         }
@@ -119,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             addToTray(text: "You are not where you want to be because you are not the person who would be there.\n第二段中文。",
                       image: URL(fileURLWithPath: "/nonexistent.png"), source: s)
+            #if PHONE
             if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "phone" {   // look at the phone window (set TOSSOVER_RELAY)
                 card.close(returnFocus: false)
                 phoneWindow.show()
@@ -127,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 phoneTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.phoneLastTry = .distantPast; self?.pickUpPhone() }
             }
+            #endif
             if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "connect" {   // look at the connect window
                 card.close(returnFocus: false)
                 connectWindow.show()
@@ -206,7 +216,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recentItem = menu.addItem(withTitle: L("最近的盘", "Recent trays"), action: nil, keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L("连接到 agent…", "Connect to an agent…"), action: #selector(showConnect), keyEquivalent: "")
+        #if PHONE
         menu.addItem(withTitle: L("连接手机 AI…", "Connect phone AI…"), action: #selector(showPhone), keyEquivalent: "")
+        #endif
         menu.addItem(.separator())
         // Clipboard, floating button, shortcuts, old-tray cleanup, start at login and language live in Settings.
         menu.addItem(withTitle: L("设置…", "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
@@ -225,7 +237,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         card.reset()
         settingsWindow.reset()
         connectWindow.reset()
+        #if PHONE
         phoneWindow.reset()
+        #endif
         trayWindow.reset()
         buildMenu()
     }
@@ -262,10 +276,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     @objc func showConnect() { connectWindow.show() }
-    @objc func showPhone() { phoneWindow.show() }
+    #if PHONE
+    static let hasPhone = true
+    #else
+    static let hasPhone = false
+    #endif
 
-    /// Files notes waiting on the relay as trays. Quiet when not connected or offline.
+    @objc func showPhone() {
+        #if PHONE
+        phoneWindow.show()
+        #endif
+    }
+
+    /// Files notes waiting on the relay as trays. Quiet when not connected or offline. Does nothing without PHONE.
     func pickUpPhone() {
+        #if PHONE
         guard !phoneBusy, let link = PhoneRelay.load(), Date().timeIntervalSince(phoneLastTry) > 10 else { return }
         phoneBusy = true; phoneLastTry = Date()
         Task { @MainActor in
@@ -273,6 +298,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let trays = try? await PhoneRelay.pickUp(link), !trays.isEmpty else { return }
             flash(L("手机存来 \(trays.count) 条", "\(trays.count) from phone"))
         }
+        #endif
     }
 
     @objc func toggleDot() {
