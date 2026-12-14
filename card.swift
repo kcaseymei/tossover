@@ -93,15 +93,22 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     /// previousApp: the app in front when the hotkey was pressed; it gets the keyboard back on close.
     /// box: the captured area in screen points, when known; the strip appears next to it.
-    func show(_ c: Capture, in tray: Tray, isNewTray: Bool, previousApp: NSRunningApplication?, near box: NSRect? = nil) {
+    func show(_ c: Capture, in tray: Tray, isNewTray: Bool, previousCopied: Bool = false, previousApp: NSRunningApplication?, near box: NSRect? = nil) {
         close(returnFocus: false)
         build()
         anchor = box
         self.n = c.n
         self.tray = tray
         if let p = previousApp, p.processIdentifier != ProcessInfo.processInfo.processIdentifier { self.previousApp = p }
-        // Says which tray it went into, and whether that tray was just started.
-        header.stringValue = (isNewTray ? L("新开一盘 · 材料 1 · ", "New tray · item 1 · ") : L("材料 \(c.n) · 放进 ", "Item \(c.n) · added to ")) + tray.meta.title
+        // Says which tray it went into and how many pieces it holds now, or that a tray was just started
+        // (and the previous one's hand-off line is on the clipboard).
+        if isNewTray {
+            header.stringValue = previousCopied ? L("新开一盘 · 上一盘已复制，可以贴给 AI", "New tray · previous tray copied, paste it to your AI")
+                                                : L("新开一盘 · ", "New tray · ") + tray.meta.title
+        } else {
+            header.stringValue = L("这一盘已有 \(c.n) 段 · ", "\(c.n) items in this tray · ") + tray.meta.title
+        }
+        header.toolTip = tray.meta.title
         editor.string = c.text
         setFirstLine()
         editorScroll.isHidden = true
@@ -138,7 +145,8 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         deadline = Date().addingTimeInterval(0.9)
     }
 
-    /// 交给 AI: the note is final; the hand-off line goes on the clipboard and the strip closes.
+    /// 交给 AI: the note is final; the hand-off line for the whole tray goes on the clipboard and the strip closes.
+    /// The tray stays open: later captures join it.
     @objc func handOff() {
         commit()
         onHandOff?()
@@ -238,9 +246,9 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     func textDidChange(_ notification: Notification) { commit() }
 
-    /// Return in the note field = 交给 AI; Esc closes (the hand-off line is still ready). Esc in the text editor too.
+    /// Return in the note field saves the note and closes the strip (keep collecting); Esc too. Esc in the text editor too.
     func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
-        if sel == #selector(NSResponder.insertNewline(_:)) { handOff(); return true }
+        if sel == #selector(NSResponder.insertNewline(_:)) { done(); return true }
         if sel == #selector(NSResponder.cancelOperation(_:)) { done(); return true }
         return false
     }
@@ -351,7 +359,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         editorScroll.heightAnchor.constraint(equalToConstant: 150).isActive = true
 
         note = NSTextField(string: "")
-        note.placeholderString = L("批注：打字或语音输入；回车 = 交给 AI", "Note: type or dictate; Return = Hand to AI")
+        note.placeholderString = L("批注：打字或语音输入；回车保存，接着收集", "Note: type or dictate; Return saves it, keep collecting")
         note.font = .systemFont(ofSize: 13)
         note.delegate = self
         note.cell?.wraps = true
@@ -367,7 +375,8 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         handButton = NSButton(title: Self.handTitle, target: self, action: #selector(handOff))
         handButton.bezelStyle = .rounded
         handButton.bezelColor = .controlAccentColor
-        handButton.toolTip = L("剪贴板里放好交接那一行，粘贴给 agent（回车）", "Put the hand-off line on the clipboard to paste to your agent (Return)")
+        handButton.toolTip = L("剪贴板里放好整盘的交接那一行，粘贴给 agent；这一盘还开着，之后截的还放进来",
+                                 "Put the whole tray's hand-off line on the clipboard to paste to your agent; the tray stays open for later captures")
         intentButton = NSButton(title: "▾", target: self, action: #selector(showIntents(_:)))
         intentButton.bezelStyle = .rounded
         intentButton.toolTip = L("常用要求：总结、解释、翻译、找出处", "Common requests: summarize, explain, translate, find the source")

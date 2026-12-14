@@ -64,14 +64,14 @@ check(tray.text.hasSuffix("## 我的要求\n帮我总结这三段\n"), "typed re
 check(!tray.text.contains("\n\n\n\n"), "no piles of blank lines")
 
 // New-tray rules
-check(!tray.isStale(now: t0.addingTimeInterval(180 + 29 * 60)), "29 min: same tray")
-check(tray.isStale(now: t0.addingTimeInterval(180 + 31 * 60)), "31 min: new tray")
+check(!tray.isStale(now: t0.addingTimeInterval(180 + 119 * 60)), "1 h 59 min: same tray")
+check(tray.isStale(now: t0.addingTimeInterval(180 + 121 * 60)), "2 h 1 min: new tray")
 TrayStore.markFetched(tray.dir)
-check(tray.isStale(now: t0.addingTimeInterval(200)), "fetched: new tray")
+check(!tray.isStale(now: t0.addingTimeInterval(200)), "fetched: tray stays open")
 tray.reopen(now: t0.addingTimeInterval(4000))
-check(!tray.isStale(now: t0.addingTimeInterval(4100)), "reopened: usable again")
+check(!tray.isStale(now: t0.addingTimeInterval(4100)) && !tray.wasSent, "reopened: usable again")
 TrayStore.markHandedOff(tray.dir)
-check(tray.isStale(now: t0.addingTimeInterval(4110)), "handed off: new tray")
+check(!tray.isStale(now: t0.addingTimeInterval(4110)) && tray.wasSent, "handed off: tray stays open, marked sent")
 tray.reopen(now: t0.addingTimeInterval(4200))
 check(!tray.isStale(now: t0.addingTimeInterval(4210)), "reopened after hand-off: usable again")
 
@@ -231,21 +231,54 @@ check(CaptureCard.place(size: sz, near: NSRect(x: 0, y: 30, width: 1440, height:
 check(CaptureCard.place(size: sz, near: NSRect(x: 1300, y: 400, width: 100, height: 100), screens: scr).maxX == 1432, "pulled in from the right edge")
 check(CaptureCard.place(size: sz, near: NSRect(x: 1500, y: 500, width: 300, height: 200), screens: scr) == NSRect(x: 1500, y: 372, width: 380, height: 120), "second display: stays on the display of the box")
 
-// Same source after a hand-off
+// Any window after a hand-off: the tray goes on (0.7.0), and the items so far count as sent
 var sa = Capture(); sa.app = "Google Chrome"; sa.windowTitle = "Essay - Google Chrome"
 var sb = Capture(); sb.app = "Google Chrome"; sb.windowTitle = "Other page - Google Chrome"
 let sameTray = Tray(first: sa, now: t0); sameTray.add(sa, now: t0); sameTray.add(sa, now: t0)
 TrayStore.markHandedOff(sameTray.dir)
-check(sameTray.isStale(now: t0.addingTimeInterval(60)), "handed off: stale for a different source")
-check(sameTray.continues(with: sa, now: t0.addingTimeInterval(60)), "same page after hand-off: carry on")
-check(!sameTray.continues(with: sb, now: t0.addingTimeInterval(60)), "other page after hand-off: new tray")
-check(!sameTray.continues(with: sa, now: t0.addingTimeInterval(31 * 60)), "same page but 31 min later: new tray")
-sameTray.reopenAfterSend(); sameTray.add(sa, now: t0.addingTimeInterval(60))
-check(sameTray.meta.sentCount == 2 && sameTray.meta.count == 3 && !sameTray.isStale(now: t0.addingTimeInterval(70)), "carried on: items 1–2 count as sent")
+check(!sameTray.isStale(now: t0.addingTimeInterval(60)), "handed off: the next capture, from any window, joins the tray")
+check(sameTray.isStale(now: t0.addingTimeInterval(2 * 3600 + 60)), "2 hours later: new tray")
+sameTray.reopenAfterSend(); sameTray.add(sb, now: t0.addingTimeInterval(60))
+check(sameTray.meta.sentCount == 2 && sameTray.meta.count == 3 && !sameTray.wasSent, "carried on from another page: items 1–2 count as sent")
+TrayStore.markFetched(sameTray.dir)
+sameTray.reopenAfterSend(); sameTray.add(sa, now: t0.addingTimeInterval(90))
+check(sameTray.meta.sentCount == 3 && sameTray.meta.count == 4, "after an agent fetch: items 1–3 count as sent")
 let hl = TrayStore.handoffLine(sameTray.file, sent: 2, count: 3)
 check(hl.contains("第 1–2 段之前已经交过") && hl.contains("第 3 段起"), "hand-off line names the new items")
 check(TrayStore.handoffLine(sameTray.file, sent: 0, count: 3) == TrayStore.handoffLine(sameTray.file), "nothing sent: plain hand-off line")
 check(TrayStore.sentNote(sent: 3, count: 3) == nil, "nothing new yet: no note")
+
+// Shortcut defaults move to ⌃⌥ once (0.7.0); the user's own shortcuts stay
+func migrated(_ setup: (UserDefaults) -> Void) -> UserDefaults {
+    let name = "tossover-tests-shortcuts"   // test.sh deletes it afterwards
+    let d = UserDefaults(suiteName: name)!
+    d.removePersistentDomain(forName: name)
+    setup(d)
+    Hotkeys.migrateDefaults(d)
+    return d
+}
+func stored(_ d: UserDefaults, _ a: HotkeyAction) -> Shortcut? {
+    d.data(forKey: a.defaultsKey).flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) }
+}
+func store(_ d: UserDefaults, _ a: HotkeyAction, _ s: Shortcut?) {
+    d.set(s.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: a.defaultsKey)
+}
+check(HotkeyAction.addToTray.defaultShortcut.display == "⌃⌥B" && HotkeyAction.newTray.defaultShortcut.display == "⌃⌥N"
+      && HotkeyAction.copyText.defaultShortcut.display == "⌃⌥C", "new defaults ⌃⌥B / ⌃⌥N / ⌃⌥C")
+let freshKeys = migrated { _ in }
+check(HotkeyAction.allCases.allSatisfy { freshKeys.data(forKey: $0.defaultsKey) == nil }, "nothing stored: new defaults")
+let typedOld = migrated { store($0, .addToTray, HotkeyAction.addToTray.oldDefaultShortcut) }
+check(typedOld.data(forKey: HotkeyAction.addToTray.defaultsKey) == nil, "old default typed back in: moves to the new one")
+let own = Shortcut(code: 18, mods: UInt32(1 << 11 | 1 << 8), key: "1")   // ⌥⌘1
+let custom = migrated { store($0, .addToTray, own); store($0, .newTray, nil) }
+check(stored(custom, .addToTray) == own, "own shortcut kept")
+check(custom.data(forKey: HotkeyAction.newTray.defaultsKey) == Data(), "switched off stays off")
+let clash = migrated { store($0, .copyText, HotkeyAction.addToTray.defaultShortcut) }   // the user put ⌃⌥B on copy text
+check(stored(clash, .copyText) == HotkeyAction.addToTray.defaultShortcut, "clash: the user's ⌃⌥B stays on copy text")
+check(stored(clash, .addToTray) == HotkeyAction.addToTray.oldDefaultShortcut, "clash: add-to-tray keeps ⇧⌘1")
+check(clash.data(forKey: HotkeyAction.newTray.defaultsKey) == nil, "clash: the others still move")
+store(clash, .addToTray, own); Hotkeys.migrateDefaults(clash)
+check(stored(clash, .addToTray) == own, "runs once only")
 
 // Old-tray cleanup
 var cx = Capture(); cx.app = "Cleanup"; cx.windowTitle = "Cleanup test"

@@ -14,6 +14,8 @@ final class FloatingDot: NSObject {
     var onHide: (() -> Void)?
     var onSettings: (() -> Void)?
     var onPhone: (() -> Void)?
+    var onHandOff: (() -> Void)?
+    var recentTrays: (() -> NSMenu)?   // 最近的盘, built by the app
 
     private var panel: NSPanel?
 
@@ -149,16 +151,22 @@ final class FloatingDot: NSObject {
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
             item.target = self
         }
-        // The three capture modes, Hand to AI first. A mode with no shortcut shows its label alone.
-        for (action, title) in [(HotkeyAction.addToTray, L("框选交给 AI", "Capture for AI")),
+        // The three capture modes, the tray first. A mode with no shortcut shows its label alone.
+        for (action, title) in [(HotkeyAction.addToTray, L("框选放进这一盘", "Capture into this tray")),
                                 (.copyText, L("框选复制文字", "Capture and copy text")),
-                                (.newTray, L("框选放进新的一盘", "Capture into a new tray"))] {
+                                (.newTray, L("新开一盘并框选", "New tray and capture"))] {
             let key = Hotkeys.shared.display(action)
             let item = menu.addItem(withTitle: key.isEmpty ? title : title + "  " + key, action: #selector(capture(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = action.rawValue
         }
+        menu.addItem(.separator())
+        add(L("交给 AI（复制这一盘）", "Hand to AI (copy this tray)"), #selector(handOff))
         add(L("当前托盘", "Current tray"), #selector(openTray))
+        if let recent = recentTrays?() {
+            let item = menu.addItem(withTitle: L("最近的盘", "Recent trays"), action: nil, keyEquivalent: "")
+            item.submenu = recent
+        }
         add(L("连接手机 AI…", "Connect phone AI…"), #selector(openPhone))
         add(L("设置…", "Settings…"), #selector(openSettings))
         menu.addItem(.separator())
@@ -179,6 +187,7 @@ final class FloatingDot: NSObject {
         guard let raw = sender.representedObject as? Int, let action = HotkeyAction(rawValue: raw) else { return }
         DispatchQueue.main.async { self.onCapture?(action) }
     }
+    @objc private func handOff() { DispatchQueue.main.async { self.onHandOff?() } }
     @objc private func openTray() { DispatchQueue.main.async { self.onOpenTray?() } }
     @objc private func openSettings() { DispatchQueue.main.async { self.onSettings?() } }
     @objc private func openPhone() { DispatchQueue.main.async { self.onPhone?() } }

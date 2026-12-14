@@ -1,6 +1,6 @@
-// TossOver: press ⌘⇧2, drag a box on screen, the text inside goes to the clipboard.
-// Press ⌘⇧1 to add the box to the tray instead: text, screenshot and where it came from;
-// a small card confirms it and takes a typed or dictated note.
+// TossOver: press ⌃⌥C, drag a box on screen, the text inside goes to the clipboard.
+// Press ⌃⌥B to add the box to the current tray instead (⌃⌥N starts a new one): text, screenshot and where it came from;
+// a small strip confirms it and takes a typed or dictated note.
 // Menu-bar app. OCR runs locally with Apple's Vision framework (language detected automatically).
 import AppKit
 import Carbon.HIToolbox
@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let dot = FloatingDot()
     var forceNewTray = false          // the next capture starts a new tray
     var clipboardHeld = false         // the user copied one capture's text from the card: leave it until the next capture
-    var previousItem: NSMenuItem!
+    var recentItem: NSMenuItem!
     var openItem: NSMenuItem!
     /// What goes on the clipboard after each capture: false = one line pointing at the tray file, true = the whole text.
     var clipboardFullText: Bool {
@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = Self.menuBarIcon()
         statusItem.button?.imagePosition = .imageLeft
+        Hotkeys.migrateDefaults()   // before the menu shows the shortcuts
         buildMenu()
         Hotkeys.shared.onPress = { [weak self] action in self?.capture(action) }
         Hotkeys.shared.registerAll()
@@ -64,13 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // "Copy just this text" on the card: keep that on the clipboard until the next capture.
         card.onCopyText = { [weak self] text in self?.setClipboard(text); self?.clipboardHeld = true }
-        card.onHandOff = { [weak self] in
-            self?.clipboardHeld = false
-            self?.markHandedOff()
-            self?.flash(L("已备好，粘贴给 agent", "Ready: paste it to your agent"))
-        }
+        card.onHandOff = { [weak self] in self?.handOff() }
         trayWindow.onRenamed = { [weak self] in self?.updateClipboard() }
-        // Carry on with the latest tray after a restart; the 30-minute and fetched rules still apply.
+        // Carry on with the latest tray after a restart; the 2-hour rule still applies.
         tray = TrayStore.list().first.flatMap { Tray(opening: $0) }
         trayWindow.onCopyPath = { [weak self] in self?.copyPath() }
         trayWindow.onCopyAll = { [weak self] in self?.copyAll() }
@@ -89,6 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dot.onHide = { [weak self] in self?.toggleDot() }
         dot.onSettings = { [weak self] in self?.showSettings() }
         dot.onPhone = { [weak self] in self?.showPhone() }
+        dot.onHandOff = { [weak self] in self?.handOff() }
+        dot.recentTrays = { [weak self] in self?.recentTraysMenu() ?? NSMenu() }
         settingsWindow.onLogin = { [weak self] in self?.toggleLogin() }
         settingsWindow.onDot = { [weak self] in self?.toggleDot() }
         settingsWindow.onLanguage = { [weak self] in self?.setLanguage(key: $0) }
@@ -110,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !demo || ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "dot" { dot.update() }
         if !demo && !CGPreflightScreenCaptureAccess() { DispatchQueue.main.async { self.showGuide() } }
         if demo {
+            let savedClipboard = NSPasteboard.general.string(forType: .string)   // the demos below put it back
             var s = CaptureSource()
             s.app = "Google Chrome"; s.windowTitle = "How to fix your entire life in 1 day"
             s.url = "https://example.com/life"
@@ -139,6 +139,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     exit(0)
                 }
             }
+            if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "onetray" {   // one tray across windows (0.7.0); prints checks
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.demoOneTray(restoring: savedClipboard) }
+            }
             if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "paste" {   // ⌘V must reach the note field
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     self.setClipboard("口述的批注 pasted")
@@ -150,6 +153,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Development (TOSSOVER_DEMO=onetray): walks Return, Hand to AI, a capture from another window and a new tray,
+    /// printing what the clipboard and tray hold. TOSSOVER_DEMO_PAUSE=1 keeps the new tray's strip up for a screenshot.
+    func demoOneTray(restoring saved: String?) {
+        func clip() -> String { NSPasteboard.general.string(forType: .string) ?? "" }
+        func check(_ ok: Bool, _ what: String) { print(ok ? "ok  " : "FAIL", what) }
+        guard let first = tray else { print("FAIL no tray"); exit(1) }
+        _ = card.control(NSTextField(), textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:)))
+        check(!card.isOpen && !first.wasSent, "Return on the strip: strip closed, tray not handed off")
+        check(clip().contains(first.file.path), "clipboard holds the tray's hand-off line")
+        handOff()
+        check(first.wasSent && clip().contains(first.file.path), "Hand to AI: line copied, tray marked sent")
+        var other = CaptureSource(); other.app = "Preview"; other.windowTitle = "Paper.pdf"
+        addToTray(text: "From another window.", image: URL(fileURLWithPath: "/nonexistent.png"), source: other)
+        check(tray === first && first.meta.count == 2 && first.meta.sentCount == 1, "capture from another window joins the same tray; item 1 counts as sent")
+        check(clip() == TrayStore.handoffLine(first.file, sent: 1, count: 2), "hand-off line names item 2 as new")
+        let copied = copyPreviousTray(); forceNewTray = true
+        addToTray(text: "New topic.", image: URL(fileURLWithPath: "/nonexistent.png"), source: other, keepClipboard: copied)
+        guard let second = tray else { print("FAIL no new tray"); exit(1) }
+        check(copied && second !== first && second.meta.count == 1, "new tray started")
+        check(clip() == TrayStore.handoffLine(first.file, sent: 1, count: 2), "previous tray's line on the clipboard")
+        let finish = {
+            self.card.close(returnFocus: false)
+            check(clip() == TrayStore.handoffLine(first.file, sent: 1, count: 2), "strip closed: previous line still there")
+            self.addToTray(text: "Second piece.", image: URL(fileURLWithPath: "/nonexistent.png"), source: other)
+            check(self.tray === second && clip().contains(second.file.path), "next capture: new tray's line")
+            let recent = self.recentTraysMenu().items
+            check(recent.count == 2 && recent[0].title.contains(L("当前", "current")) && recent[1].submenu?.items.count == 2, "recent trays: 2, current first, each with copy and add-again")
+            self.copyHandOff(TrayStore.info(first.dir)!)
+            check(clip() == TrayStore.handoffLine(first.file, sent: 1, count: 2) && self.tray === second, "recent tray: copy hand-off, current tray unchanged")
+            self.card.close(returnFocus: false)
+            NSPasteboard.general.clearContents()
+            if let saved { NSPasteboard.general.setString(saved, forType: .string) }
+            exit(0)
+        }
+        if ProcessInfo.processInfo.environment["TOSSOVER_DEMO_PAUSE"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: finish)
+        } else { finish() }
+    }
+
     /// Builds the menu in the current language (again after a language change).
     func buildMenu() {
         let menu = NSMenu()
@@ -159,8 +201,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item(.copyText, #selector(grab))
         item(.addToTray, #selector(grabToBasket))
         item(.newTray, #selector(grabToNewTray))
+        menu.addItem(withTitle: L("交给 AI（复制这一盘的交接）", "Hand to AI (copy this tray's hand-off)"), action: #selector(handOff), keyEquivalent: "")
         openItem = menu.addItem(withTitle: "", action: #selector(openBasket), keyEquivalent: "")
-        previousItem = menu.addItem(withTitle: "", action: #selector(reopenPrevious), keyEquivalent: "")
+        recentItem = menu.addItem(withTitle: L("最近的盘", "Recent trays"), action: nil, keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L("连接到 agent…", "Connect to an agent…"), action: #selector(showConnect), keyEquivalent: "")
         menu.addItem(withTitle: L("连接手机 AI…", "Connect phone AI…"), action: #selector(showPhone), keyEquivalent: "")
@@ -247,9 +290,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let alert = NSAlert()
         alert.messageText = L("TossOver 怎么用", "How TossOver works")
         alert.informativeText = L("""
-            \(key(k1))  框选一块屏幕 → 文字、截图和来源放进收集盘，右下角的卡片可以写批注（打字或语音输入）。剪贴板里会自动放好一行，粘贴给 Claude Code 等 agent 即可。
+            \(key(k1))  框选一块屏幕 → 文字、截图和来源放进这一盘，旁边的小条可以写批注（打字或语音输入，回车保存）。从几个窗口截的都进同一盘，剪贴板里一直放着整盘的交接那一行，粘贴给 Claude Code 等 agent 即可。
             \(key(k2))  框选一块屏幕 → 只把文字复制到剪贴板。
-            \(key(kN))  同上一种放进收集盘，但新开一盘。
+            \(key(kN))  新开一盘再框选；上一盘的交接那一行会放进剪贴板，可以贴给 AI。
+            “交给 AI”复制整盘的交接，这一盘不会关，之后截的还放进来，下次交接会说明哪几段是新的。两小时没有截取，下次自动开新盘。以前的盘在菜单“最近的盘”里。
             快捷键可以在菜单的“设置…”里改。
 
             需要的权限：
@@ -259,9 +303,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
             文字识别在本机完成，内容只保存在 ~/TossOver/trays。
             """, """
-            \(key(k1))  Box part of the screen → its text, a screenshot and the source go into the tray; the card bottom-right takes a note (typed or dictated). The clipboard gets one line to paste into Claude Code or another agent.
+            \(key(k1))  Box part of the screen → its text, a screenshot and the source go into this tray; the strip beside it takes a note (typed or dictated, Return saves it). Captures from several windows land in the same tray, and the clipboard always holds the whole tray's hand-off line to paste into Claude Code or another agent.
             \(key(k2))  Box part of the screen → only copy the text.
-            \(key(kN))  Add to the tray as above, but start a new tray.
+            \(key(kN))  Start a new tray, then box; the previous tray's hand-off line goes on the clipboard, ready to paste to your AI.
+            Hand to AI copies the whole tray's hand-off and keeps the tray open: later captures still join it, and the next hand-off says which items are new. After 2 hours without a capture, the next one starts a new tray. Earlier trays are under Recent trays in the menu.
             Change the shortcuts in the menu under Settings….
 
             Permissions:
@@ -324,10 +369,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openBasket() { trayWindow.tray = forceNewTray ? nil : tray; trayWindow.show() }
 
-    /// The next capture starts a new tray (Hand to AI, or the hand-off line or text copied by hand).
+    /// The items so far count as sent: the next hand-off line says which ones are new. The tray stays open.
     func markHandedOff() {
-        guard let tray else { return }
+        guard let tray, !forceNewTray else { return }
         TrayStore.markHandedOff(tray.dir)
+    }
+
+    /// 交给 AI (strip, floating button, menu bar): the whole tray's hand-off line goes on the clipboard.
+    /// The tray stays open; later captures join it.
+    @objc func handOff() {
+        guard let tray, !forceNewTray, tray.meta.count > 0 else { flash(L("这一盘还是空的", "This tray is empty")); return }
+        updateClipboard(force: true)
+        markHandedOff()
+        flash(L("已复制，粘贴给 AI；之后截的还放这一盘", "Copied: paste it to your AI. Later captures still go in this tray"))
+    }
+
+    /// The hand-off line of a tray that is not the current one (recent trays menu).
+    func copyHandOff(_ info: TrayInfo) {
+        if !forceNewTray, info.dir.lastPathComponent == tray?.dir.lastPathComponent { handOff(); return }
+        setClipboard(TrayStore.handoffLine(info.file, sent: info.meta.sentCount ?? 0, count: info.meta.count))
+        clipboardHeld = true
+        TrayStore.markHandedOff(info.dir)
+        flash(L("已复制“\(Self.short(info.meta.title))”的交接", "Copied the hand-off for “\(Self.short(info.meta.title))”"))
+    }
+
+    /// New tray: the previous tray's hand-off line goes on the clipboard, ready to paste,
+    /// and stays there through the first capture of the new tray. false when there was nothing to copy.
+    @discardableResult
+    func copyPreviousTray() -> Bool {
+        guard let old = tray, !forceNewTray, old.meta.count > 0 else { return false }
+        trayWindow.flush()
+        setClipboard(TrayStore.handoffLine(old.file, sent: old.meta.sentCount ?? 0, count: old.meta.count))
+        TrayStore.markHandedOff(old.dir)
+        clipboardHeld = true
+        return true
     }
 
     func copyPath() {
@@ -349,8 +424,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSPasteboard.general.setString(s, forType: .string)
     }
 
-    /// The next capture starts a new tray; the old one stays on disk.
+    /// The next capture starts a new tray; the old one stays on disk and its hand-off line goes on the clipboard.
     func startNewTray() {
+        if copyPreviousTray() { flash(L("上一盘已复制，可以贴给 AI", "Previous tray copied: paste it to your AI")) }
         forceNewTray = true
         trayWindow.tray = nil
     }
@@ -375,16 +451,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateClipboard(force: true)
     }
 
-    /// The tray used before the current one (the latest on disk when a new one is about to start).
-    var previousTray: TrayInfo? {
+    static func short(_ t: String) -> String { t.count > 36 ? String(t.prefix(36)) + "…" : t }
+
+    /// 最近的盘: the latest trays, each with 复制交接 and 接着放这一盘. Shared by the menu bar and the floating button.
+    func recentTraysMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
         let current = forceNewTray ? nil : tray?.dir.lastPathComponent
-        return TrayStore.list().first { $0.dir.lastPathComponent != current }
+        let all = TrayStore.list()   // the current tray first, then the latest
+        let trays = (all.filter { $0.dir.lastPathComponent == current } + all.filter { $0.dir.lastPathComponent != current }).prefix(8)
+        if trays.isEmpty {
+            menu.addItem(withTitle: L("还没有盘", "No trays yet"), action: nil, keyEquivalent: "").isEnabled = false
+        }
+        for info in trays {
+            let isCurrent = info.dir.lastPathComponent == current
+            let when = TrayStore.fmt(Calendar.current.isDateInToday(info.meta.lastCapture) ? "HH:mm" : "M/d HH:mm", info.meta.lastCapture)
+            let title = Self.short(info.meta.title) + L(" · \(info.meta.count) 段 · \(when)", " · \(info.meta.count) items · \(when)")
+                + (isCurrent ? L("（当前）", " (current)") : "")
+            let item = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            sub.autoenablesItems = false
+            let copy = sub.addItem(withTitle: L("复制交接", "Copy hand-off"), action: #selector(recentCopy(_:)), keyEquivalent: "")
+            copy.target = self; copy.representedObject = info.dir
+            let use = sub.addItem(withTitle: L("接着放这一盘", "Add to this tray again"), action: #selector(recentReopen(_:)), keyEquivalent: "")
+            use.target = self; use.representedObject = info.dir
+            use.isEnabled = !isCurrent
+            item.submenu = sub
+        }
+        return menu
     }
 
-    /// "上一盘": go back to the previous tray; captures land there again.
-    @objc func reopenPrevious() {
+    @objc func recentCopy(_ sender: NSMenuItem) {
+        guard let dir = sender.representedObject as? URL, let info = TrayStore.info(dir) else { return }
+        copyHandOff(info)
+    }
+
+    @objc func recentReopen(_ sender: NSMenuItem) {
+        guard let dir = sender.representedObject as? URL, let info = TrayStore.info(dir) else { return }
+        reopen(info)
+    }
+
+    /// Go back to an earlier tray; captures land there again.
+    func reopen(_ info: TrayInfo) {
         trayWindow.flush()
-        guard let info = previousTray, let t = Tray(opening: info) else { return }
+        guard let t = Tray(opening: info) else { return }
         card.close(returnFocus: false)
         t.reopen()
         tray = t
@@ -395,22 +505,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         pickUpPhone()
-        func short(_ t: String) -> String { t.count > 36 ? String(t.prefix(36)) + "…" : t }
         // Name the current tray, so it is clear which one captures go into.
         if let t = tray, !forceNewTray {
-            let startsNew = t.isStale() ? L("（下次截取开新盘）", " (next capture starts a new one)") : ""
-            openItem.title = L("打开收集盘：\(short(t.meta.title)) · \(t.meta.count) 段", "Open tray: \(short(t.meta.title)) · \(t.meta.count) items") + startsNew
+            let startsNew = t.isStale() ? L("（两小时没截取，下次开新盘）", " (idle for 2 hours; the next capture starts a new one)") : ""
+            openItem.title = L("打开收集盘：\(Self.short(t.meta.title)) · \(t.meta.count) 段", "Open tray: \(Self.short(t.meta.title)) · \(t.meta.count) items") + startsNew
         } else {
             openItem.title = L("打开收集盘（空，下次截取开新盘）", "Open tray (empty; the next capture starts a new one)")
         }
-        if let p = previousTray {
-            let name = short(p.meta.title)
-            previousItem.title = L("上一盘：\(name) · \(p.meta.count) 段", "Previous tray: \(name) · \(p.meta.count) items")
-            previousItem.isEnabled = true
-        } else {
-            previousItem.title = L("上一盘", "Previous tray")
-            previousItem.isEnabled = false
-        }
+        recentItem.submenu = recentTraysMenu()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -461,13 +563,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                       let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { self.dot.land(received: false); return } // cancelled
                 // The plane stays out until the card closes (card.onClose).
                 self.lastBox = Self.boxedArea(start: self.dragStart, end: endPoint, pixels: NSSize(width: cg.width, height: cg.height))
-                if newTray { self.forceNewTray = true }   // only once the capture really happened
+                // Only once the capture really happened: the previous tray's line goes on the clipboard and stays.
+                var copiedPrevious = false
+                if newTray { copiedPrevious = self.copyPreviousTray(); self.forceNewTray = true }
                 // The card comes up at once with what is known already (app and window title);
                 // recognition runs in the background, then the URL / file path lookup.
                 let win = SourceFinder.windowUnder(endPoint)
                 var source = CaptureSource()
                 source.app = win?.owner ?? ""; source.windowTitle = win?.title ?? ""
-                guard let (t, n) = self.addToTray(text: CaptureCard.pendingText, image: URL(fileURLWithPath: path), source: source) else { self.dot.land(received: false); return }
+                guard let (t, n) = self.addToTray(text: CaptureCard.pendingText, image: URL(fileURLWithPath: path), source: source,
+                                                  keepClipboard: copiedPrevious) else { self.dot.land(received: false); return }
                 DispatchQueue.global(qos: .userInitiated).async {
                     let (text, stats) = Self.recognize(cg)
                     DispatchQueue.main.async {
@@ -505,26 +610,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @discardableResult
-    func addToTray(text: String, image: URL, source: CaptureSource) -> (Tray, Int)? {
+    /// keepClipboard: the previous tray's hand-off line was just copied for a new tray; leave it there.
+    func addToTray(text: String, image: URL, source: CaptureSource, keepClipboard: Bool = false) -> (Tray, Int)? {
         var c = Capture()
         c.app = source.app; c.windowTitle = source.windowTitle
         c.url = source.url; c.jumpLink = source.jumpLink; c.filePath = source.filePath
         c.text = text
         trayWindow.flush()
-        // A new tray when asked for, when an agent fetched the current one, or after 30 minutes without a capture.
+        // A new tray only when asked for, or after 2 hours without a capture. After a hand-off or an agent
+        // fetching it, the tray goes on, and the items so far count as sent.
         let t: Tray
         let isNew: Bool
-        // Still reading the same page or file after a hand-off: carry on in that tray (the earlier items count as sent).
-        if let current = tray, !forceNewTray, !current.isStale() { t = current; isNew = false }
-        else if let current = tray, !forceNewTray, current.continues(with: c) { current.reopenAfterSend(); t = current; isNew = false }
-        else { t = Tray(first: c); isNew = true }
+        if let current = tray, !forceNewTray, !current.isStale() {
+            if current.wasSent { current.reopenAfterSend() }
+            t = current; isNew = false
+        } else { t = Tray(first: c); isNew = true }
         forceNewTray = false
         tray = t
         try? FileManager.default.moveItem(at: image, to: t.nextShot)
         c = t.add(c)
         trayWindow.tray = t
-        updateClipboard(force: true)
-        card.show(c, in: t, isNewTray: isNew, previousApp: appBeforeCapture, near: lastBox)
+        if keepClipboard { clipboardHeld = true } else { updateClipboard(force: true) }
+        card.show(c, in: t, isNewTray: isNew, previousCopied: keepClipboard, previousApp: appBeforeCapture, near: lastBox)
         lastBox = nil
         return (t, c.n)
     }

@@ -67,7 +67,7 @@ enum TrayStore {
     /// The last section of a tray. A tray keeps the language it was started in.
     static var askHeading: String { L("## 我的要求", "## My request") }
     static let askHeadings = ["## 我的要求", "## My request"]
-    static let idleLimit: TimeInterval = 30 * 60
+    static let idleLimit: TimeInterval = 2 * 3600
 
     /// TOSSOVER_ROOT overrides the folder (tests).
     static var root: URL {
@@ -270,7 +270,7 @@ enum TrayStore {
     }
 
     /// The user handed this tray to an agent (Hand to AI, or copied its hand-off line or text).
-    /// Like `fetched`, it makes the next capture start a new tray.
+    /// Like `fetched`, it does not close the tray: the next capture joins it and the items so far count as sent.
     static func markHandedOff(_ dir: URL, at d: Date = Date()) {
         try? ISO8601DateFormatter().string(from: d).write(to: dir.appendingPathComponent("handed-off"), atomically: true, encoding: .utf8)
     }
@@ -391,9 +391,9 @@ final class Tray {
         dir = info.dir; meta = info.meta; text = t
     }
 
-    /// A capture now must start a new tray: it was handed off, an agent fetched it, or it sat for 30 minutes.
+    /// A capture now starts a new tray: none for 2 hours. (Hand-offs and agent fetches no longer close a tray.)
     func isStale(now: Date = Date()) -> Bool {
-        isHandedOff || isFetched || now.timeIntervalSince(meta.lastCapture) > TrayStore.idleLimit
+        now.timeIntervalSince(meta.lastCapture) > TrayStore.idleLimit
     }
 
     /// Where the screenshot of the next capture goes.
@@ -454,13 +454,8 @@ final class Tray {
 
     var wasSent: Bool { isHandedOff || isFetched }
 
-    /// After a hand-off (or an agent fetching it), a capture from the same source as the latest one
-    /// carries on in this tray instead of starting a new one, unless it sat for 30 minutes.
-    func continues(with c: Capture, now: Date = Date()) -> Bool {
-        wasSent && now.timeIntervalSince(meta.lastCapture) <= TrayStore.idleLimit && meta.lastSource == TrayStore.sourceKey(c)
-    }
-
-    /// Opens a sent tray again; what is in it so far counts as handed off.
+    /// Before the next capture joins a tray that was handed off or fetched: what is in it so far counts as sent,
+    /// so the next hand-off line tells the agent which items are new.
     func reopenAfterSend() {
         meta.sentCount = meta.count
         TrayStore.clearFetched(dir)

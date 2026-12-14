@@ -239,7 +239,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     </div>
   </div>
 
-  <p class="demo-label"><span class="en"><kbd>⌘⇧1</kbd> · box → note → your agent</span><span class="zh"><kbd>⌘⇧1</kbd> · 框选 → 批注 → 交给 agent</span></p>
+  <p class="demo-label"><span class="en"><kbd>⌃⌥B</kbd> · box → note → your agent</span><span class="zh"><kbd>⌃⌥B</kbd> · 框选 → 批注 → 交给 agent</span></p>
   <div class="demo" aria-label="Animated demo">
     <div class="screen" id="screen">
       <div class="menubar"><span>12:30</span>
@@ -257,7 +257,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       </div>
       <div class="selbox" id="sel"></div>
       <div class="cursor" id="cursor"></div>
-      <div class="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>1</kbd></div>
+      <div class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>B</kbd></div>
       <div class="fdot" id="fdot" aria-hidden="true"><svg viewBox="0 0 1024 1024">
         <circle class="ring" cx="512" cy="512" r="500" fill="none" stroke="#f08a52" stroke-width="28"/>
         <circle cx="512" cy="512" r="500" fill="#1b1a18" stroke="rgba(255,255,255,.22)" stroke-width="14"/>
@@ -268,7 +268,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
         </g>
       </svg></div>
       <div class="card">
-        <div class="hd"><span><span class="en">New tray · item 1 · Where attention goes</span><span class="zh">新开一盘 · 材料 1 · 注意力去了哪里</span></span><span>✕</span></div>
+        <div class="hd"><span><span class="en">New tray · Where attention goes</span><span class="zh">新开一盘 · 注意力去了哪里</span></span><span>✕</span></div>
         <div class="first" id="first"></div>
         <div class="note"><span class="wave"><i></i><i></i><i></i><i></i></span><span id="note"></span></div>
         <div class="acts"><span><span class="en">Copy</span><span class="zh">复制</span></span><i></i><span class="pri" id="hand"><span class="en">Hand to AI</span><span class="zh">交给 AI</span></span><span>▾</span></div>
@@ -282,14 +282,14 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       </div>
     </div>
     <div class="steps">
-      <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌘⇧1, drag over the passage.</span><span class="zh">按 ⌘⇧1，拖过那段内容。</span></div>
+      <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌃⌥B, drag over the passage.</span><span class="zh">按 ⌃⌥B，拖过那段内容。</span></div>
       <div class="step" data-step="2"><b><span class="n">2</span><span class="en">Add a note</span><span class="zh">加一句批注</span></b><span class="en">Buttons appear next to the box. Type or dictate a note, or pick one from ▾.</span><span class="zh">框旁边弹出按钮。打字或语音输入批注，或从 ▾ 里选一个。</span></div>
       <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Hand it over</span><span class="zh">交出去</span></b><span class="en">Paste the line on your clipboard, or let the agent fetch the tray. Connect Claude Code, Codex or Cursor from the menu in one click.</span><span class="zh">粘贴剪贴板里那一行，或让 agent 自己来取。在菜单里一键连接 Claude Code、Codex 或 Cursor。</span></div>
     </div>
     <div class="note-small"><span class="en">Animated illustration of the real flow.</span><span class="zh">动画示意，流程与真实使用一致。</span></div>
   </div>
 
-  <p class="side"><span class="en">Just need the words? <kbd>⌘⇧2</kbd> copies the text of any box, ready to paste anywhere. No tray, no card.</span><span class="zh">只要文字？<kbd>⌘⇧2</kbd> 框一下就把文字放进剪贴板，粘贴到哪里都行，不进收集盘，也不弹卡片。</span></p>
+  <p class="side"><span class="en">Just need the words? <kbd>⌃⌥C</kbd> copies the text of any box, ready to paste anywhere. No tray, no card.</span><span class="zh">只要文字？<kbd>⌃⌥C</kbd> 框一下就把文字放进剪贴板，粘贴到哪里都行，不进收集盘，也不弹卡片。</span></p>
 
   <div class="values">
     <div><b><span class="en">Free</span><span class="zh">免费</span></b><p><span class="en">No account, no paid tier, no trial.</span><span class="zh">不用注册，没有付费版，也没有试用期。</span></p></div>
@@ -331,7 +331,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
           <div class="v-tray"><div class="v-item">1</div><div class="v-item">2</div><div class="v-item">3</div><div class="v-item ghost-item">+</div></div>
         </div>
         <h3><span class="en">One tray, many captures</span><span class="zh">一盘装多段</span></h3>
-        <p><span class="en">A new tray starts by itself after a hand-off. Still reading the same page or PDF? It carries on in the same tray, and tells the agent which items are new.</span><span class="zh">交出去之后，自动开新的一盘。还在看同一个网页或 PDF，就接着放进这一盘，并告诉 agent 哪几段是新加的。</span></p>
+        <p><span class="en">Box pieces from as many windows as you like: they all go into one tray, even after you hand it to AI, and the next hand-off tells the agent which items are new. <kbd>⌃⌥N</kbd> starts a new tray and copies the previous one, ready to paste.</span><span class="zh">从几个窗口截都行，都进同一盘；交给 AI 以后也接着放，下次交接会告诉 agent 哪几段是新加的。按 <kbd>⌃⌥N</kbd> 新开一盘，上一盘自动复制好，直接贴给 AI。</span></p>
       </div>
       <div class="feat">
         <div class="viz" aria-hidden="true">
@@ -392,19 +392,19 @@ Note: use this as the opening quote
         <li><a class="dl" href="https://github.com/kcaseymei/tossover/releases/latest">Download the zip</a>, unzip, move TossOver into Applications and open it.</li>
         <li>macOS blocks the first launch because the app is not notarized. Click <b>Done</b> (not Move to Trash), then go to System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</li>
         <li>Allow Screen Recording when TossOver asks, then start it again.</li>
-        <li>Press ⌘⇧1 and box something.</li>
+        <li>Press ⌃⌥B and box something.</li>
       </ol>
       <ol class="install zh">
         <li><a class="dl" href="https://github.com/kcaseymei/tossover/releases/latest">下载 zip</a>，解压，把 TossOver 拖进“应用程序”并打开。</li>
         <li>第一次会被 macOS 拦住，因为应用没有经过苹果公证。点<b>完成</b>（不要点“移到废纸篓”），再到“系统设置 → 隐私与安全性”点<b>仍要打开</b>。</li>
         <li>按提示允许屏幕录制，然后重新启动 TossOver。</li>
-        <li>按 ⌘⇧1，框一段内容试试。</li>
+        <li>按 ⌃⌥B，框一段内容试试。</li>
       </ol>
       <table>
         <tr><th><span class="en">Shortcut</span><span class="zh">快捷键</span></th><th><span class="en">What it does</span><span class="zh">作用</span></th></tr>
-        <tr><td>⌘⇧1</td><td><span class="en">Box → add to the tray, with a note card</span><span class="zh">框选 → 放进收集盘，弹出批注卡片</span></td></tr>
-        <tr><td>⌘⇧2</td><td><span class="en">Box → copy only the text</span><span class="zh">框选 → 只复制文字</span></td></tr>
-        <tr><td>⌘⇧N</td><td><span class="en">Box → start a new tray</span><span class="zh">框选 → 新开一盘</span></td></tr>
+        <tr><td>⌃⌥B</td><td><span class="en">Box → add to this tray, with a note strip</span><span class="zh">框选 → 放进这一盘，弹出批注小条</span></td></tr>
+        <tr><td>⌃⌥C</td><td><span class="en">Box → copy only the text</span><span class="zh">框选 → 只复制文字</span></td></tr>
+        <tr><td>⌃⌥N</td><td><span class="en">New tray (the previous one is copied, ready to paste), then box</span><span class="zh">新开一盘（上一盘复制好，可以贴给 AI），再框选</span></td></tr>
         <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All three can be changed in Settings.</span><span class="zh">三个都可以在“设置”里改。</span></td></tr>
       </table>
     </div>
@@ -445,12 +445,12 @@ Note: use this as the opening quote
   });
   document.querySelectorAll('.dl-info').forEach(function (e) { e.textContent = 'v' + RELEASE.version + ' · ' + RELEASE.size + ' · macOS 13+'; });
   var T = {
-    en: { first: 'What you read shapes what you can ask. The hard part is not…', ph: 'Note: type or dictate; Return to close',
+    en: { first: 'What you read shapes what you can ask. The hard part is not…', ph: 'Note: type or dictate; Return saves it, keep collecting',
           note: 'use this as the opening quote',
           paste: 'Please read this tray, and look at each item’s screenshot too: ~/TossOver/trays/2026-12-07 · Where attention goes/tray.md',
           agent: ['<span class="ok">✓</span> Read tray.md — 1 item, 1 screenshot', 'Source: <span class="hl">example.com/essays/attention</span>', 'Your note: “use this as the opening quote”', 'Here is a draft opening built around that passage…'],
           btn: '中文' },
-    zh: { first: '你读到什么，决定了你能问出什么。难的不是找到那段话…', ph: '批注：直接打字或用语音输入；回车收起',
+    zh: { first: '你读到什么，决定了你能问出什么。难的不是找到那段话…', ph: '批注：打字或语音输入；回车保存，接着收集',
           note: '用这句做开头引语',
           paste: '请读这个材料盘，里面每段材料的截图路径也一并看一下：~/TossOver/trays/2026-12-07 · 注意力去了哪里/tray.md',
           agent: ['<span class="ok">✓</span> 已读 tray.md：1 段材料，1 张截图', '来源：<span class="hl">example.com/essays/attention</span>', '你的批注：“用这句做开头引语”', '下面是围绕这段话写的开头草稿…'],

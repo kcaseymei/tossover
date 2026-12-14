@@ -1,0 +1,21 @@
+# One tray until you start a new one (0.7.0)
+
+Decided by Casey on 2026-12-14 in the 【ideas】TossOver session. Ships with 0.7.0, together with phone capture and PDF page numbers (`plans/phone-capture.md`). Built on branch `one-tray` (based on `pdf-page-numbers`); not merged, released or installed before the 0.7.0 step.
+
+## Problem
+
+Casey gathers captures from several windows into one tray. Enter / Hand to AI on the strip handed the tray off, so the next capture from another window opened a new tray and the pieces were split.
+
+## Rules
+
+1. Capture-to-tray always adds to the current tray. Enter on the strip saves the note and closes the strip; it does not hand the tray off. The strip says how many pieces the tray holds ("这一盘已有 3 段").
+2. Hand to AI (strip button, floating-button menu, menu bar, tray window) copies the hand-off line for the whole tray and keeps the tray open. Later captures still join it, and the next hand-off says which pieces are new (the existing `sentCount` note).
+3. New tray starts a new tray and puts the previous tray's hand-off line on the clipboard, with a short notice ("上一盘已复制，可以贴给 AI"). The capture into the new tray keeps that line on the clipboard; the capture after it puts the new tray's line there as usual.
+4. Trays no longer split on hand-off, on copying the line or text in the tray window, or when an agent fetches the tray. Those still mark the items so far as sent. The idle rule stays, at 2 hours without a capture (was 30 minutes).
+5. Earlier trays stay reachable: "最近的盘" in the floating-button menu and the menu bar lists the recent trays, each with "复制交接" and "接着放这一盘". Agents use `list_trays` / `search_trays`.
+6. New default shortcuts (right-hand letters, ⌃⌥ to avoid Chrome and Finder: ⌘⇧N is incognito and New Folder, ⌘⇧B / ⌘⇧M are Chrome too):
+   - ⌃⌥B: capture into the current tray (B = box), was ⌘⇧1
+   - ⌃⌥N: new tray (and copy the previous tray's line), was ⌘⇧N
+   - ⌃⌥C: capture and copy the text only (C = copy), was ⌘⇧2
+   Users who set their own shortcut keep it. Users on the old defaults (nothing stored, or a stored value equal to the old default) move to the new ones, once. If a new default is already one of the user's own shortcuts, that action keeps its old default.
+7. README (en/zh), in-app texts, menus and the product page copy are updated on the branch; the product page goes live only with the 0.7.0 release.
