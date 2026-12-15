@@ -50,6 +50,16 @@ Paste experiment (2026-12-14). A local test page logged what each browser's past
 
 How chatgpt.com and claude.ai treat a paste that has both text and files was not tested (that needs Casey's accounts).
 
-Built so far (not wired into the menus yet):
+Casey's choice (2026-12-14): (A) several screenshots are stitched into one image, labelled 附图 1…n top to bottom, and pasted together with the text in one go. It is wired into the strip ▾, the floating button, the menu bar, recent trays and the tray window (it replaces “复制全文”).
+
+Later experiments (2026-12-14):
+- Drag-out of several files could not be driven by a script; it is not verified.
+- Auto-paste in sequence (text + image 1, ⌘V, image 2, ⌘V …, then the clipboard is restored) worked in 9 of 9 Chrome runs at 80–300 ms between pastes and failed at 30 ms.
+  - It needs Accessibility.
+  - It must check before every ⌘V that the same app is still frontmost.
+  - A test run whose window failed to come forward pasted test images into the Claude app's input; nothing was sent.
+  - It is not built.
+
+Built:
 - `chatcopy.swift`: clean text without screenshot paths ("（截图：附图 k）"), only the new items' screenshots after a hand-off, and the pasteboard as a text item plus one PNG item per screenshot.
 - Connect: the Claude desktop app is a fourth agent. It writes `mcpServers.tossover` in `~/Library/Application Support/Claude/claude_desktop_config.json`, keeps the other settings, and makes a backup first; the app must be quit (⌘Q) and reopened.

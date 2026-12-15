@@ -15,6 +15,7 @@ final class FloatingDot: NSObject {
     var onSettings: (() -> Void)?
     var onPhone: (() -> Void)?   // builds with PHONE only (build.sh)
     var onHandOff: (() -> Void)?
+    var onCopyForChat: (() -> Void)?   // 复制给网页版 AI: text + screenshots for ChatGPT / Claude in a browser
     var recentTrays: (() -> NSMenu)?   // 最近的盘, built by the app
 
     private var panel: NSPanel?
@@ -162,6 +163,7 @@ final class FloatingDot: NSObject {
         }
         menu.addItem(.separator())
         add(L("交给 AI（复制这一盘）", "Hand to AI (copy this tray)"), #selector(handOff))
+        add(L("复制给网页版 AI（文字和截图）", "Copy for web chat (text and screenshots)"), #selector(copyForChat))
         add(L("当前托盘", "Current tray"), #selector(openTray))
         if let recent = recentTrays?() {
             let item = menu.addItem(withTitle: L("最近的盘", "Recent trays"), action: nil, keyEquivalent: "")
@@ -190,6 +192,7 @@ final class FloatingDot: NSObject {
         DispatchQueue.main.async { self.onCapture?(action) }
     }
     @objc private func handOff() { DispatchQueue.main.async { self.onHandOff?() } }
+    @objc private func copyForChat() { DispatchQueue.main.async { self.onCopyForChat?() } }
     @objc private func openTray() { DispatchQueue.main.async { self.onOpenTray?() } }
     @objc private func openSettings() { DispatchQueue.main.async { self.onSettings?() } }
     @objc private func openPhone() { DispatchQueue.main.async { self.onPhone?() } }

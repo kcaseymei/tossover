@@ -70,11 +70,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // "Copy just this text" on the card: keep that on the clipboard until the next capture.
         card.onCopyText = { [weak self] text in self?.setClipboard(text); self?.clipboardHeld = true }
         card.onHandOff = { [weak self] in self?.handOff() }
+        card.onCopyForChat = { [weak self] in self?.copyForChat() }
         trayWindow.onRenamed = { [weak self] in self?.updateClipboard() }
         // Carry on with the latest tray after a restart; the 2-hour rule still applies.
         tray = TrayStore.list().first.flatMap { Tray(opening: $0) }
         trayWindow.onCopyPath = { [weak self] in self?.copyPath() }
-        trayWindow.onCopyAll = { [weak self] in self?.copyAll() }
+        trayWindow.onCopyAll = { [weak self] in self?.copyForChat() }
         trayWindow.onNewTray = { [weak self] in self?.startNewTray() }
         // Start at login is on by default; the menu toggle stores the choice.
         // Re-registering on launch keeps it working after the app is renamed or moved.
@@ -93,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dot.onPhone = { [weak self] in self?.showPhone() }
         #endif
         dot.onHandOff = { [weak self] in self?.handOff() }
+        dot.onCopyForChat = { [weak self] in self?.copyForChat() }
         dot.recentTrays = { [weak self] in self?.recentTraysMenu() ?? NSMenu() }
         settingsWindow.onLogin = { [weak self] in self?.toggleLogin() }
         settingsWindow.onDot = { [weak self] in self?.toggleDot() }
@@ -212,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item(.addToTray, #selector(grabToBasket))
         item(.newTray, #selector(grabToNewTray))
         menu.addItem(withTitle: L("交给 AI（复制这一盘的交接）", "Hand to AI (copy this tray's hand-off)"), action: #selector(handOff), keyEquivalent: "")
+        menu.addItem(withTitle: L("复制给网页版 AI（文字和截图）", "Copy for web chat (text and screenshots)"), action: #selector(copyForChat), keyEquivalent: "")
         openItem = menu.addItem(withTitle: "", action: #selector(openBasket), keyEquivalent: "")
         recentItem = menu.addItem(withTitle: L("最近的盘", "Recent trays"), action: nil, keyEquivalent: "")
         menu.addItem(.separator())
@@ -438,11 +441,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         trayWindow.flash(L("已复制路径", "path copied"))
     }
 
-    func copyAll() {
-        guard let tray else { return }
-        setClipboard(tray.text)
-        markHandedOff()
-        trayWindow.flash(L("已复制全文", "text copied"))
+    /// 复制给网页版 AI (strip ▾, floating button, menu bar, tray window): clean text and the screenshots
+    /// (stitched into one image when there are several) for ChatGPT / Claude in a browser or the Claude app.
+    @objc func copyForChat() {
+        guard let tray, !forceNewTray, tray.meta.count > 0 else { flash(L("这一盘还是空的", "This tray is empty")); return }
+        trayWindow.flush()
+        putForChat(tray.text, sent: tray.meta.sentCount ?? 0, count: tray.meta.count, dir: tray.dir)
+    }
+
+    func putForChat(_ text: String, sent: Int, count: Int, dir: URL) {
+        let c = ChatClipboard.make(text, sent: sent, count: count)
+        ChatClipboard.write(c)
+        clipboardHeld = true   // later captures leave it there until the next explicit copy
+        TrayStore.markHandedOff(dir)
+        flash(c.images.isEmpty
+              ? L("已复制文字，粘贴到网页版 AI", "Text copied: paste it into your web chat")
+              : L("已复制文字和截图，一次粘贴到网页版 AI", "Text and screenshots copied: paste once into your web chat"))
     }
 
     func setClipboard(_ s: String) {
@@ -499,6 +513,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             sub.autoenablesItems = false
             let copy = sub.addItem(withTitle: L("复制交接", "Copy hand-off"), action: #selector(recentCopy(_:)), keyEquivalent: "")
             copy.target = self; copy.representedObject = info.dir
+            let chat = sub.addItem(withTitle: L("复制给网页版 AI", "Copy for web chat"), action: #selector(recentChat(_:)), keyEquivalent: "")
+            chat.target = self; chat.representedObject = info.dir
             let use = sub.addItem(withTitle: L("接着放这一盘", "Add to this tray again"), action: #selector(recentReopen(_:)), keyEquivalent: "")
             use.target = self; use.representedObject = info.dir
             use.isEnabled = !isCurrent
@@ -510,6 +526,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func recentCopy(_ sender: NSMenuItem) {
         guard let dir = sender.representedObject as? URL, let info = TrayStore.info(dir) else { return }
         copyHandOff(info)
+    }
+
+    @objc func recentChat(_ sender: NSMenuItem) {
+        guard let dir = sender.representedObject as? URL, let info = TrayStore.info(dir) else { return }
+        if !forceNewTray, info.dir.lastPathComponent == tray?.dir.lastPathComponent { copyForChat(); return }
+        guard let text = try? String(contentsOf: info.file, encoding: .utf8) else { return }
+        putForChat(text, sent: info.meta.sentCount ?? 0, count: info.meta.count, dir: info.dir)
     }
 
     @objc func recentReopen(_ sender: NSMenuItem) {

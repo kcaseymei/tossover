@@ -68,6 +68,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     var onClose: (() -> Void)?
     var onCopyText: ((String) -> Void)?   // 复制 / Copy: the text of this capture only
     var onHandOff: (() -> Void)?          // 交给 AI / Hand to AI: the hand-off line goes on the clipboard
+    var onCopyForChat: (() -> Void)?      // ▾ 复制给网页版 AI: text + screenshots for a web chat
 
     private var panel: CardPanel?
     private var tray: Tray?
@@ -153,6 +154,13 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         close(returnFocus: true)
     }
 
+    /// ▾ 复制给网页版 AI: like 交给 AI, but the clipboard gets text and screenshots for ChatGPT / Claude in a browser.
+    @objc func copyForChat() {
+        commit()
+        onCopyForChat?()
+        close(returnFocus: true)
+    }
+
     /// Preset requests for the agent; picking one fills the note, which stays editable.
     static var intents: [String] {
         [L("总结一下", "Summarize this"), L("解释一下", "Explain this"), L("翻译成中文", "Translate into English"), L("找出处", "Find the source")]
@@ -165,6 +173,9 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
             item.target = self
             item.tag = i
         }
+        menu.addItem(.separator())
+        let chat = menu.addItem(withTitle: L("复制给网页版 AI（文字和截图）", "Copy for web chat (text and screenshots)"), action: #selector(copyForChat), keyEquivalent: "")
+        chat.target = self
         deadline = max(deadline, Date().addingTimeInterval(Self.idle))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
     }

@@ -463,22 +463,31 @@ check((try? JSONDecoder().decode(TrayMeta.self, from: Data(#"{"title":"x","title
 var k1 = Capture(); k1.app = "Preview"; k1.windowTitle = "Q3 report.pdf"; k1.filePath = "/Users/x/Q3 report.pdf"; k1.text = "Revenue by region"
 var k2 = Capture(); k2.app = "Google Chrome"; k2.windowTitle = "Chart page"; k2.url = "https://example.com/c"; k2.jumpLink = "https://example.com/c#:~:text=a"; k2.text = "Figure 2"; k2.imageFirst = true
 let kt = Tray(first: k1, now: t0); kt.add(k1, now: t0); kt.modify(1) { $0.note = "看第二季度" }; kt.add(k2, now: t0)
-let pngBytes: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3]
-for n in 1...2 { FileManager.default.createFile(atPath: kt.dir.appendingPathComponent("\(n).png").path, contents: Data(pngBytes)) }
+func testPNG(_ w: Int, _ h: Int) -> Data {
+    let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                             isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    return r.representation(using: .png, properties: [:])!
+}
+FileManager.default.createFile(atPath: kt.dir.appendingPathComponent("1.png").path, contents: testPNG(800, 300))
+FileManager.default.createFile(atPath: kt.dir.appendingPathComponent("2.png").path, contents: testPNG(2400, 600))
 let line = TrayStore.handoffLine(kt.file, sent: 0, count: 2)
 check(line.contains(kt.file.path), "hand to AI: clipboard is the line with the tray file path")
 let cc = ChatClipboard.make(kt.text, sent: 0, count: 2)
 check(!cc.text.contains(kt.dir.path) && !cc.text.contains(".png"), "chat: no screenshot paths in the text")
 check(cc.images == [kt.dir.appendingPathComponent("1.png").path, kt.dir.appendingPathComponent("2.png").path], "chat: both screenshots attached, in order")
-check(cc.text.contains("（截图：附图 1）") && cc.text.contains("（截图：附图 2）") && cc.text.hasPrefix("（2 张截图作为图片一起贴上了"), "chat: text points to image 1 and 2")
+check(cc.text.contains("（截图：附图 1）") && cc.text.contains("（截图：附图 2）") && cc.text.hasPrefix("（2 张截图拼成了一张图一起贴上，从上到下是附图 1–2。）"), "chat: text points to image 1 and 2")
 check(cc.text.contains("文件：/Users/x/Q3 report.pdf") && cc.text.contains("来源：https://example.com/c") && cc.text.contains("跳到原文：https://example.com/c#:~:text=a"), "chat: sources and jump links kept")
 check(cc.text.contains("> Revenue by region") && cc.text.contains("批注：看第二季度") && cc.text.contains("## 材料 2 · Google Chrome · Chart page"), "chat: text, notes and item headings kept")
 let pb = NSPasteboard(name: NSPasteboard.Name("tossover-tests-\(UUID().uuidString)"))
 ChatClipboard.write(cc, to: pb)
 let pitems = pb.pasteboardItems ?? []
-check(pitems.count == 3 && pitems[0].string(forType: .string) == cc.text && pitems[1].data(forType: .png) == Data(pngBytes) && pitems[2].data(forType: .png) != nil,
-      "chat: pasteboard = text item + one PNG item per screenshot")
-check(pitems.dropFirst().allSatisfy { $0.string(forType: .string) == nil && $0.types.contains(.png) }, "chat: image items carry only the image")
+let stitched = pitems.count > 1 ? pitems[1].data(forType: .png).flatMap { NSBitmapImageRep(data: $0) } : nil
+check(pitems.count == 2 && pitems[0].string(forType: .string) == cc.text && pitems[1].string(forType: .string) == nil,
+      "chat: pasteboard = text item + one image item (works in Chrome and the Claude app too)")
+// 800×300 kept, 2400×600 scaled to 1600×400; 16 px margins, a 40 px label above each
+check(stitched?.pixelsWide == 1632 && stitched?.pixelsHigh == 16 + 40 + 300 + 16 + 40 + 400 + 16, "chat: screenshots stitched top to bottom (\(stitched?.pixelsWide ?? 0)×\(stitched?.pixelsHigh ?? 0))")
+let one = ChatCopy(text: "x", images: [kt.dir.appendingPathComponent("1.png").path])
+check(ChatClipboard.items(one).last?.data(forType: .png) == testPNG(800, 300), "chat: a single screenshot goes in as it is")
 pb.releaseGlobally()
 let cs2 = ChatClipboard.make(kt.text, sent: 1, count: 2)
 check(cs2.images == [kt.dir.appendingPathComponent("2.png").path] && cs2.text.hasPrefix("（截图作为图片一起贴上了。）\n\n第 1 段之前已经交过"), "chat: after a hand-off only new items' screenshots, with the sent note")
