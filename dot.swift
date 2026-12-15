@@ -9,14 +9,7 @@ final class FloatingDot: NSObject {
     static let size: CGFloat = 44          // the disc
     static let pad: CGFloat = 10           // room around it for the animations
     static var frameSize: CGFloat { size + 2 * pad }
-    var onCapture: ((HotkeyAction) -> Void)?
-    var onOpenTray: (() -> Void)?
-    var onHide: (() -> Void)?
-    var onSettings: (() -> Void)?
-    var onPhone: (() -> Void)?   // builds with PHONE only (build.sh)
-    var onHandOff: (() -> Void)?
-    var onCopyForChat: (() -> Void)?   // 复制给网页版 AI: text + screenshots for ChatGPT / Claude in a browser
-    var recentTrays: (() -> NSMenu)?   // 最近的盘, built by the app
+    var fillMenu: ((NSMenu) -> Void)?   // the shared menu layout, built by the app (menus.swift)
 
     private var panel: NSPanel?
 
@@ -147,34 +140,9 @@ final class FloatingDot: NSObject {
     }
 
     fileprivate func clicked(in view: NSView) {
+        // The same layout as the menu-bar menu, ending with Hide floating button (menus.swift).
         let menu = NSMenu()
-        func add(_ title: String, _ action: Selector) {
-            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-            item.target = self
-        }
-        // The three capture modes, the tray first. A mode with no shortcut shows its label alone.
-        for (action, title) in [(HotkeyAction.addToTray, L("框选放进这一盘", "Capture into this tray")),
-                                (.copyText, L("框选复制文字", "Capture and copy text")),
-                                (.newTray, L("新开一盘并框选", "New tray and capture"))] {
-            let key = Hotkeys.shared.display(action)
-            let item = menu.addItem(withTitle: key.isEmpty ? title : title + "  " + key, action: #selector(capture(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = action.rawValue
-        }
-        menu.addItem(.separator())
-        add(L("交给 AI（复制这一盘）", "Hand to AI (copy this tray)"), #selector(handOff))
-        add(L("复制给网页版 AI（文字和截图）", "Copy for web chat (text and screenshots)"), #selector(copyForChat))
-        add(L("当前托盘", "Current tray"), #selector(openTray))
-        if let recent = recentTrays?() {
-            let item = menu.addItem(withTitle: L("最近的盘", "Recent trays"), action: nil, keyEquivalent: "")
-            item.submenu = recent
-        }
-        #if PHONE
-        add(L("连接手机 AI…", "Connect phone AI…"), #selector(openPhone))
-        #endif
-        add(L("设置…", "Settings…"), #selector(openSettings))
-        menu.addItem(.separator())
-        add(L("隐藏悬浮按钮", "Hide floating button"), #selector(hideDot))
+        fillMenu?(menu)
         // Open beside the dot, on the side facing the middle of the screen, so the dot never covers it.
         let frame = view.window?.frame ?? .zero
         let screen = view.window?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
@@ -186,17 +154,6 @@ final class FloatingDot: NSObject {
         menu.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: view)
     }
 
-    // Run after the menu has closed, so screencapture starts with the screen clear.
-    @objc private func capture(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? Int, let action = HotkeyAction(rawValue: raw) else { return }
-        DispatchQueue.main.async { self.onCapture?(action) }
-    }
-    @objc private func handOff() { DispatchQueue.main.async { self.onHandOff?() } }
-    @objc private func copyForChat() { DispatchQueue.main.async { self.onCopyForChat?() } }
-    @objc private func openTray() { DispatchQueue.main.async { self.onOpenTray?() } }
-    @objc private func openSettings() { DispatchQueue.main.async { self.onSettings?() } }
-    @objc private func openPhone() { DispatchQueue.main.async { self.onPhone?() } }
-    @objc private func hideDot() { DispatchQueue.main.async { self.onHide?() } }
 }
 
 /// Tells a click from a drag: a move of a few points or less is a click.

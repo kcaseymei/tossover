@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")"
 VERSION="0.6.1"
 MIN_OS="13.0"
-SOURCES=(main.swift chatcopy.swift format.swift source.swift permissions.swift tray.swift traywindow.swift card.swift hotkeys.swift connect.swift connectwindow.swift dot.swift cleanup.swift settingswindow.swift pdfpage.swift pdfopen.swift)
+SOURCES=(main.swift chatcopy.swift format.swift source.swift permissions.swift menus.swift tray.swift traywindow.swift card.swift hotkeys.swift connect.swift connectwindow.swift dot.swift cleanup.swift settingswindow.swift pdfpage.swift pdfopen.swift)
 # Phone capture (relay) is in Casey's own build only, for now (Casey, 2026-12-14: not in the public 0.7.0).
 # PHONE=1 adds it; the default is on for the local install and off for --package (the public build).
 if [[ "$1" == "--package" ]]; then PHONE="${PHONE:-0}"; else PHONE="${PHONE:-1}"; fi

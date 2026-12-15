@@ -83,3 +83,13 @@ Casey's resume captures in Preview had no file or page line: TossOver's Accessib
 - A one-time hint on the card: a capture from a document app (Preview, Word, Pages, Acrobat, or a .pdf/.doc/.docx/.pages title) that got no file path, with Accessibility off. Answering it or closing the card ends it for good.
 - Pictures were sent to Casey in chat (PNGs are not kept in git). Looks are Casey's call.
 
+
+## Menus (Casey, 2026-12-15)
+
+The menu-bar menu and the floating-button menu share one layout (`menus.swift`):
+- 框选复制文字 ⌃⌥C · 放进这一盘 ⌃⌥B · 新开一盘 ⌃⌥N. The "Box →" prefixes and "then box" are gone.
+- 这一盘：<name>（N） opens the tray, with 交给 AI（路径） and 复制整盘（文字＋截图） indented under it. "复制整盘" replaces "Copy for web chat" everywhere.
+- 最近的托盘 › lists 8 trays, current first. Each has 复制交接 / 复制整盘 / 切到这一盘, and 全部托盘… at the bottom opens ~/TossOver/trays.
+- 连接 › 连接 Agent… / 连接手机 AI… (the phone item only in PHONE builds; its text lives in main.swift so the public build has none). Then 设置… ⌘, and 帮助和权限…, which merges the guide and the permissions checklist (the guide has a 权限… button).
+- The menu bar ends with 退出 TossOver ⌘Q; the floating button ends with 隐藏悬浮按钮.
+- Not in this round: pasting screenshots one by one with ⌘V (needs Accessibility, a frontmost-app check before each ⌘V, never Return). Copy whole tray still pastes one stitched image.

@@ -578,5 +578,58 @@ oct.add(oc7, now: t0)
 check(oct.meta.baseTitle == "Summarize" || !oct.meta.title.contains("Data Analyst"), "a later capture does not name it: \(oct.meta.title)")
 check(oct.modify(1) { $0.note = "" } && oct.meta.title.contains("first capture words"), "item 1 changing names it: \(oct.meta.title)")
 
+// Shared menu layout (Casey, 2026-12-15)
+func menuTitles(_ m: NSMenu) -> [String] { m.items.map { $0.isSeparatorItem ? "─" : $0.title } }
+var menuLog: [String] = []
+func acts(dot: Bool, tray: Bool = true, phone: Bool = true) -> MenuActions {
+    MenuActions(capture: { menuLog.append("capture \($0.rawValue)") }, openTray: { menuLog.append("open") },
+                handOff: tray ? { menuLog.append("hand") } : nil, copyWhole: tray ? { menuLog.append("whole") } : nil,
+                recent: { NSMenu() }, connectAgent: { menuLog.append("agent") }, connectPhone: phone ? ("Phone AI test", { menuLog.append("phone") }) : nil,
+                settings: { menuLog.append("settings") }, help: { menuLog.append("help") },
+                last: dot ? (MenuText.hideDot, "", { menuLog.append("hide") }) : (MenuText.quit, "q", { menuLog.append("quit") }))
+}
+for lang in ["zh", "en"] {
+    Lang.forced = lang
+    let m = NSMenu()
+    MenuBuilder.fill(m, acts(dot: false), trayName: "部署步骤", count: 3)
+    let t = menuTitles(m).map { $0.replacingOccurrences(of: #"  .*$"#, with: "", options: .regularExpression) }
+    let want = lang == "zh"
+        ? ["框选复制文字", "放进这一盘", "新开一盘", "─", "这一盘：部署步骤（3）", "交给 AI（路径）", "复制整盘（文字＋截图）", "最近的托盘", "─", "连接", "设置…", "帮助和权限…", "─", "退出 TossOver"]
+        : ["Copy text from screen", "Add to this tray", "New tray", "─", "This tray: 部署步骤 (3)", "Hand to AI (path)", "Copy whole tray (text + screenshots)", "Recent trays", "─", "Connect", "Settings…", "Help & permissions…", "─", "Quit TossOver"]
+    check(t == want, "menu-bar layout (\(lang)): \(t)")
+    check(!menuTitles(m).contains { $0.contains("→") || $0.contains("框选放进") || $0.contains("then box") }, "no Box → prefixes (\(lang))")
+    check(m.items[5].indentationLevel == 1 && m.items[6].indentationLevel == 1, "hand-off and copy whole sit under the tray header")
+    check(menuTitles(m.items[9].submenu!) == [MenuText.connectAgent, "Phone AI test"], "Connect › Agent…, Phone AI… (\(lang))")
+    check(m.items.last?.keyEquivalent == "q" && m.items[10].keyEquivalent == ",", "⌘Q and ⌘,")
+    let d = NSMenu()
+    MenuBuilder.fill(d, acts(dot: true, tray: false, phone: false), trayName: nil, count: 0)
+    check(d.items.last?.title == MenuText.hideDot && !menuTitles(d).contains(MenuText.quit), "floating menu ends with Hide, no Quit (\(lang))")
+    check(d.items[4].title == L("这一盘：空（下次截取开新盘）", "This tray: empty (the next capture starts one)") && !d.items[5].isEnabled && !d.items[6].isEnabled, "no tray: header says empty, copy items off")
+    check(menuTitles(d.items[9].submenu!) == [MenuText.connectAgent], "public build: Connect › Agent… only")
+}
+Lang.forced = "zh"
+menuLog = []
+let mm = NSMenu(); MenuBuilder.fill(mm, acts(dot: false), trayName: "x", count: 1)
+for i in [0, 1, 2, 4, 5, 6, 10, 11, 13] { (mm.items[i] as? ClosureItem)?.perform(Selector(("fire"))) }
+(mm.items[9].submenu!.items[0] as? ClosureItem)?.perform(Selector(("fire")))
+check(menuLog == ["capture \(HotkeyAction.copyText.rawValue)", "capture \(HotkeyAction.addToTray.rawValue)", "capture \(HotkeyAction.newTray.rawValue)", "open", "hand", "whole", "settings", "help", "quit", "agent"], "each item runs its action: \(menuLog)")
+// Recent trays: current first with "(当前)", each with copy hand-off, copy whole, switch; All trays… last
+let rdir = FileManager.default.temporaryDirectory.appendingPathComponent("tossover-menu-\(UUID().uuidString)")
+setenv("TOSSOVER_ROOT", rdir.path, 1)
+var rc = Capture(); rc.app = "Claude"; rc.windowTitle = "Plan A"; rc.text = "a"
+let r1 = Tray(first: rc, now: t0); r1.add(rc, now: t0)
+rc.windowTitle = "Plan B"
+let r2 = Tray(first: rc, now: t0); r2.add(rc, now: t0)
+var picked: [String] = []
+let rm = MenuBuilder.recent([(TrayStore.info(r2.dir)!, true), (TrayStore.info(r1.dir)!, false)],
+    copyHandOff: { picked.append("copy " + $0.meta.title) }, copyWhole: { picked.append("whole " + $0.meta.title) },
+    switchTo: { picked.append("switch " + $0.meta.title) }, allTrays: { picked.append("all") }, now: t0)
+check(rm.items.count == 4 && rm.items[0].title.contains("（当前）") && rm.items[0].title.contains("Plan B") && rm.items[3].title == "全部托盘…", "recent: current first, All trays… last: \(menuTitles(rm))")
+check(menuTitles(rm.items[1].submenu!) == ["复制交接", "复制整盘（文字＋截图）", "切到这一盘"] && !rm.items[0].submenu!.items[2].isEnabled, "per tray: copy hand-off, copy whole, switch (off for the current one)")
+for item in rm.items[1].submenu!.items + [rm.items[3]] { (item as? ClosureItem)?.perform(Selector(("fire"))) }
+check(picked == ["copy \(r1.meta.title)", "whole \(r1.meta.title)", "switch \(r1.meta.title)", "all"], "recent actions: \(picked)")
+unsetenv("TOSSOVER_ROOT")
+try? FileManager.default.removeItem(at: rdir)
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

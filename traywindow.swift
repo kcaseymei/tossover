@@ -194,7 +194,7 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
         copyPathButton.keyEquivalentModifierMask = [.command]
         let bar = NSStackView(views: [
             copyPathButton,
-            button(L("复制给网页版 AI（文字和截图）", "Copy for web chat (text and screenshots)"), #selector(copyAll)),
+            button(MenuText.copyWhole, #selector(copyAll)),
             NSView(),
             button(L("新开一盘", "New tray"), #selector(newTray)),
             button(L("打开文件夹", "Open folder"), #selector(openFolder)),

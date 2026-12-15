@@ -68,7 +68,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     var onClose: (() -> Void)?
     var onCopyText: ((String) -> Void)?   // 复制 / Copy: the text of this capture only
     var onHandOff: (() -> Void)?          // 交给 AI / Hand to AI: the hand-off line goes on the clipboard
-    var onCopyForChat: (() -> Void)?      // ▾ 复制给网页版 AI: text + screenshots for a web chat
+    var onCopyForChat: (() -> Void)?      // ▾ 复制整盘: text + screenshots for a web chat
     var onAskAccess: (() -> Void)?        // the one-time hint's "Turn on…" (permissions.swift)
 
     private var panel: CardPanel?
@@ -159,7 +159,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         close(returnFocus: true)
     }
 
-    /// ▾ 复制给网页版 AI: like 交给 AI, but the clipboard gets text and screenshots for ChatGPT / Claude in a browser.
+    /// ▾ 复制整盘: like 交给 AI, but the clipboard gets text and screenshots for ChatGPT / Claude in a browser.
     @objc func copyForChat() {
         commit()
         onCopyForChat?()
@@ -179,7 +179,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
             item.tag = i
         }
         menu.addItem(.separator())
-        let chat = menu.addItem(withTitle: L("复制给网页版 AI（文字和截图）", "Copy for web chat (text and screenshots)"), action: #selector(copyForChat), keyEquivalent: "")
+        let chat = menu.addItem(withTitle: MenuText.copyWhole, action: #selector(copyForChat), keyEquivalent: "")
         chat.target = self
         deadline = max(deadline, Date().addingTimeInterval(Self.idle))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)

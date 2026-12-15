@@ -32,10 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var phoneLastTry = Date.distantPast
     let dot = FloatingDot()
     var forceNewTray = false          // the next capture starts a new tray
-    var handedOff = false             // the whole tray was copied out (Copy for web chat): the next capture starts a new tray (Casey, 2026-12-15)
+    var handedOff = false             // the whole tray was copied out (Copy whole tray): the next capture starts a new tray (Casey, 2026-12-15)
     var clipboardHeld = false         // the user copied one capture's text from the card: leave it until the next capture
-    var recentItem: NSMenuItem!
-    var openItem: NSMenuItem!
     /// What goes on the clipboard after each capture: false = one line pointing at the tray file, true = the whole text.
     var clipboardFullText: Bool {
         get { UserDefaults.standard.bool(forKey: "clipboardFullText") }
@@ -88,16 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let wantsLogin = UserDefaults.standard.object(forKey: "wantsLogin") as? Bool ?? true
         if !demo && wantsLogin && SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
         refreshLoginItem()
-        dot.onCapture = { [weak self] action in self?.capture(action) }
-        dot.onOpenTray = { [weak self] in self?.openBasket() }
-        dot.onHide = { [weak self] in self?.toggleDot() }
-        dot.onSettings = { [weak self] in self?.showSettings() }
-        #if PHONE
-        dot.onPhone = { [weak self] in self?.showPhone() }
-        #endif
-        dot.onHandOff = { [weak self] in self?.handOff() }
-        dot.onCopyForChat = { [weak self] in self?.copyForChat() }
-        dot.recentTrays = { [weak self] in self?.recentTraysMenu() ?? NSMenu() }
+        dot.fillMenu = { [weak self] menu in self?.fillMenu(menu, forDot: true) }
         settingsWindow.onLogin = { [weak self] in self?.toggleLogin() }
         settingsWindow.onDot = { [weak self] in self?.toggleDot() }
         settingsWindow.onLanguage = { [weak self] in self?.setLanguage(key: $0) }
@@ -211,7 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.addToTray(text: "Second piece.", image: URL(fileURLWithPath: "/nonexistent.png"), source: other)
             check(self.tray === second && clip().contains(second.file.path), "next capture: new tray's line")
             let recent = self.recentTraysMenu().items
-            check(recent.count == 2 && recent[0].title.contains(L("当前", "current")) && recent[1].submenu?.items.count == 2, "recent trays: 2, current first, each with copy and add-again")
+            check(recent.count == 4 && recent[0].title.contains(L("当前", "current")) && recent[1].submenu?.items.count == 3 && recent[3].title == MenuText.allTrays, "recent trays: 2, current first, each with copy, copy whole and switch; All trays… last")
             self.copyHandOff(TrayStore.info(first.dir)!)
             check(clip() == TrayStore.handoffLine(first.file, sent: 1, count: 2) && self.tray === second, "recent tray: copy hand-off, current tray unchanged")
             self.card.close(returnFocus: false)
@@ -224,35 +213,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else { finish() }
     }
 
-    /// Builds the menu in the current language (again after a language change).
+    /// The menu-bar menu; filled each time it opens (menuNeedsUpdate), in the shared layout (menus.swift).
     func buildMenu() {
         let menu = NSMenu()
-        func item(_ a: HotkeyAction, _ sel: Selector) {
-            menu.addItem(withTitle: a.title + "  " + Hotkeys.shared.display(a), action: sel, keyEquivalent: "")
-        }
-        item(.copyText, #selector(grab))
-        item(.addToTray, #selector(grabToBasket))
-        item(.newTray, #selector(grabToNewTray))
-        menu.addItem(withTitle: L("交给 AI（复制这一盘的交接）", "Hand to AI (copy this tray's hand-off)"), action: #selector(handOff), keyEquivalent: "")
-        menu.addItem(withTitle: L("复制给网页版 AI（文字和截图）", "Copy for web chat (text and screenshots)"), action: #selector(copyForChat), keyEquivalent: "")
-        openItem = menu.addItem(withTitle: "", action: #selector(openBasket), keyEquivalent: "")
-        recentItem = menu.addItem(withTitle: L("最近的盘", "Recent trays"), action: nil, keyEquivalent: "")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: L("连接到 agent…", "Connect to an agent…"), action: #selector(showConnect), keyEquivalent: "")
-        #if PHONE
-        menu.addItem(withTitle: L("连接手机 AI…", "Connect phone AI…"), action: #selector(showPhone), keyEquivalent: "")
-        #endif
-        menu.addItem(.separator())
-        // Clipboard, floating button, shortcuts, old-tray cleanup, start at login and language live in Settings.
-        menu.addItem(withTitle: L("设置…", "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
-        menu.addItem(withTitle: L("使用说明和权限…", "How to use and permissions…"), action: #selector(showGuide), keyEquivalent: "")
-        menu.addItem(withTitle: L("权限…", "Permissions…"), action: #selector(showPermissions), keyEquivalent: "")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: L("退出 TossOver", "Quit TossOver"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) { item.target = self }
         menu.delegate = self
         menu.autoenablesItems = false
+        fillMenu(menu, forDot: false)
         statusItem.menu = menu
+    }
+
+    /// The shared layout for the menu bar (ends with Quit) and the floating button (ends with Hide).
+    func fillMenu(_ menu: NSMenu, forDot: Bool) {
+        // Run after the menu has closed, so a capture starts with the screen clear.
+        func later(_ f: @escaping () -> Void) -> () -> Void { { DispatchQueue.main.async(execute: f) } }
+        let current = forceNewTray ? nil : tray
+        var phone: (title: String, run: () -> Void)? = nil
+        #if PHONE
+        phone = (L("连接手机 AI…", "Phone AI…"), later { [weak self] in self?.showPhone() })
+        #endif
+        let actions = MenuActions(
+            capture: { [weak self] a in DispatchQueue.main.async { self?.capture(a) } },
+            openTray: later { [weak self] in self?.openBasket() },
+            handOff: current == nil ? nil : later { [weak self] in self?.handOff() },
+            copyWhole: current == nil ? nil : later { [weak self] in self?.copyForChat() },
+            recent: { [weak self] in self?.recentTraysMenu() ?? NSMenu() },
+            connectAgent: later { [weak self] in self?.showConnect() },
+            connectPhone: phone,
+            settings: later { [weak self] in self?.showSettings() },
+            help: later { [weak self] in self?.showGuide() },
+            last: forDot ? (MenuText.hideDot, "", later { [weak self] in self?.toggleDot() })
+                         : (MenuText.quit, "q", { NSApp.terminate(nil) }))
+        let note = current == nil ? ""
+            : handedOff ? L("（已复制出去，下次截取开新盘）", " (copied out; the next capture starts a new one)")
+            : current!.isStale() ? L("（两小时没截取，下次开新盘）", " (idle for 2 hours; the next capture starts a new one)") : ""
+        MenuBuilder.fill(menu, actions, trayName: current.map { MenuBuilder.short($0.meta.title.replacingOccurrences(of: #"^\d{4}-\d{2}-\d{2} · "#, with: "", options: .regularExpression)) },
+                         count: current?.meta.count ?? 0, note: note)
     }
 
     func setLanguage(key: String) {
@@ -332,47 +327,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindow.refresh()
     }
 
+    /// 帮助和权限…: how to use, with a button to the permissions checklist (permissions.swift).
     @objc func showGuide() {
-        let granted = CGPreflightScreenCaptureAccess()
         let k1 = Hotkeys.shared.display(.addToTray), k2 = Hotkeys.shared.display(.copyText), kN = Hotkeys.shared.display(.newTray)
         let menuWord = L("（菜单）", "(menu)")
         func key(_ k: String) -> String { k.isEmpty ? menuWord : k }
         let alert = NSAlert()
         alert.messageText = L("TossOver 怎么用", "How TossOver works")
         alert.informativeText = L("""
-            \(key(k1))  框选一块屏幕 → 文字、截图和来源放进这一盘，旁边的小条可以写批注（打字或语音输入，回车保存）。从几个窗口截的都进同一盘，剪贴板里一直放着整盘的交接那一行，粘贴给 Claude Code 等 agent 即可。
-            \(key(k2))  框选一块屏幕 → 只把文字复制到剪贴板。
-            \(key(kN))  新开一盘再框选；上一盘的交接那一行会放进剪贴板，可以贴给 AI。
-            “交给 AI”复制整盘的交接，之后截的还放这一盘。用“复制给网页版 AI”把整盘复制出去后，下次截取自动开新盘；两小时没有截取也会开新盘。以前的盘在菜单“最近的盘”里，可以接着放。
-            快捷键可以在菜单的“设置…”里改。
-
-            需要的权限：
-            • 屏幕录制（必须）：用来截取你框选的区域。\(granted ? "已允许。" : "还没允许：点下面的按钮，在系统设置里打开 TossOver，然后重新启动它。")
-            • 自动化（第一次在浏览器里截取时询问）：读取当前网页的网址。
-            • 辅助功能（可选，菜单“权限…”里开启）：读取 PDF、Word 等文档的文件路径。
-
-            文字识别在本机完成，内容只保存在 ~/TossOver/trays。
+            \(key(k1))  放进这一盘：文字、截图和来源都进当前这一盘，旁边小条可以写批注。剪贴板里一直是整盘的交接那一行，贴给 Claude Code 等 agent。
+            \(key(k2))  框选复制文字：只复制文字。
+            \(key(kN))  新开一盘：上一盘的交接那一行放进剪贴板。
+            “复制整盘（文字＋截图）”给网页版 AI 用；复制后，下次截取自动开新盘。两小时没截取也会开新盘。
+            快捷键在“设置…”里改。文字在这台 Mac 上识别，内容存在 ~/TossOver/trays。
             """, """
-            \(key(k1))  Box part of the screen → its text, a screenshot and the source go into this tray; the strip beside it takes a note (typed or dictated, Return saves it). Captures from several windows land in the same tray, and the clipboard always holds the whole tray's hand-off line to paste into Claude Code or another agent.
-            \(key(k2))  Box part of the screen → only copy the text.
-            \(key(kN))  Start a new tray, then box; the previous tray's hand-off line goes on the clipboard, ready to paste to your AI.
-            Hand to AI copies the whole tray's hand-off; later captures still join the tray. After Copy for web chat copies the whole tray out, the next capture starts a new tray, as does a capture after 2 hours without one. Earlier trays are under Recent trays in the menu, where you can add to them again.
-            Change the shortcuts in the menu under Settings….
-
-            Permissions:
-            • Screen Recording (required): to capture the area you box. \(granted ? "Granted." : "Not granted yet: use the button below, turn TossOver on in System Settings, then start it again.")
-            • Automation (asked the first time you capture in a browser): to read the page URL.
-            • Accessibility (optional, from the menu: Permissions…): to read the file path of PDFs, Word documents and others.
-
-            Text recognition runs on this Mac; everything stays in ~/TossOver/trays.
+            \(key(k1))  Add to this tray: text, screenshot and source go into the current tray; the strip beside it takes a note. The clipboard always holds the tray's hand-off line for Claude Code or another agent.
+            \(key(k2))  Copy text from screen: copies only the text.
+            \(key(kN))  New tray: the previous tray's hand-off line goes on the clipboard.
+            Copy whole tray (text + screenshots) is for web chats; after it, the next capture starts a new tray. So does a capture after 2 hours without one.
+            Change shortcuts in Settings…. Text is recognized on this Mac; everything stays in ~/TossOver/trays.
             """)
         alert.addButton(withTitle: L("好", "OK"))
-        if !granted { alert.addButton(withTitle: L("打开系统设置", "Open System Settings")) }
+        alert.addButton(withTitle: L("权限…", "Permissions…"))
         NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertSecondButtonReturn {
-            CGRequestScreenCaptureAccess()
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
-        }
+        if alert.runModal() == .alertSecondButtonReturn { permissionsWindow.show() }
     }
 
     /// The menu-bar mark: three corners of a selection box, a paper plane as the fourth
@@ -462,7 +440,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         trayWindow.flash(L("已复制路径", "path copied"))
     }
 
-    /// 复制给网页版 AI (strip ▾, floating button, menu bar, tray window): clean text and the screenshots
+    /// 复制整盘 (strip ▾, floating button, menu bar, tray window): clean text and the screenshots
     /// (stitched into one image when there are several) for ChatGPT / Claude in a browser or the Claude app.
     @objc func copyForChat() {
         guard let tray, !forceNewTray, tray.meta.count > 0 else { flash(L("这一盘还是空的", "This tray is empty")); return }
@@ -477,8 +455,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clipboardHeld = true   // later captures leave it there until the next explicit copy
         TrayStore.markHandedOff(dir)
         flash(c.images.isEmpty
-              ? L("已复制文字，粘贴到网页版 AI", "Text copied: paste it into your web chat")
-              : L("已复制文字和截图，一次粘贴到网页版 AI", "Text and screenshots copied: paste once into your web chat"))
+              ? L("已复制整盘文字，可以粘贴", "Whole tray copied (text): paste it")
+              : L("已复制整盘文字和截图，一次粘贴", "Whole tray copied, text and screenshots: paste once"))
     }
 
     func setClipboard(_ s: String) {
@@ -515,51 +493,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     static func short(_ t: String) -> String { t.count > 36 ? String(t.prefix(36)) + "…" : t }
 
-    /// 最近的盘: the latest trays, each with 复制交接 and 接着放这一盘. Shared by the menu bar and the floating button.
+    /// 最近的托盘: the latest 8 trays, current first. Shared by the menu bar and the floating button.
     func recentTraysMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
         let current = forceNewTray ? nil : tray?.dir.lastPathComponent
-        let all = TrayStore.list()   // the current tray first, then the latest
+        let all = TrayStore.list()   // the latest first
         let trays = (all.filter { $0.dir.lastPathComponent == current } + all.filter { $0.dir.lastPathComponent != current }).prefix(8)
-        if trays.isEmpty {
-            menu.addItem(withTitle: L("还没有盘", "No trays yet"), action: nil, keyEquivalent: "").isEnabled = false
-        }
-        for info in trays {
-            let isCurrent = info.dir.lastPathComponent == current
-            let when = TrayStore.fmt(Calendar.current.isDateInToday(info.meta.lastCapture) ? "HH:mm" : "M/d HH:mm", info.meta.lastCapture)
-            let title = Self.short(info.meta.title) + L(" · \(info.meta.count) 段 · \(when)", " · \(info.meta.count) items · \(when)")
-                + (isCurrent ? L("（当前）", " (current)") : "")
-            let item = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
-            let sub = NSMenu()
-            sub.autoenablesItems = false
-            let copy = sub.addItem(withTitle: L("复制交接", "Copy hand-off"), action: #selector(recentCopy(_:)), keyEquivalent: "")
-            copy.target = self; copy.representedObject = info.dir
-            let chat = sub.addItem(withTitle: L("复制给网页版 AI", "Copy for web chat"), action: #selector(recentChat(_:)), keyEquivalent: "")
-            chat.target = self; chat.representedObject = info.dir
-            let use = sub.addItem(withTitle: L("接着放这一盘", "Add to this tray again"), action: #selector(recentReopen(_:)), keyEquivalent: "")
-            use.target = self; use.representedObject = info.dir
-            use.isEnabled = !isCurrent
-            item.submenu = sub
-        }
-        return menu
+        return MenuBuilder.recent(trays.map { ($0, $0.dir.lastPathComponent == current) },
+            copyHandOff: { [weak self] info in DispatchQueue.main.async { self?.copyHandOff(info) } },
+            copyWhole: { [weak self] info in DispatchQueue.main.async { self?.copyWholeTray(info) } },
+            switchTo: { [weak self] info in DispatchQueue.main.async { self?.reopen(info) } },
+            allTrays: { NSWorkspace.shared.open(TrayStore.root) })
     }
 
-    @objc func recentCopy(_ sender: NSMenuItem) {
-        guard let dir = sender.representedObject as? URL, let info = TrayStore.info(dir) else { return }
-        copyHandOff(info)
-    }
-
-    @objc func recentChat(_ sender: NSMenuItem) {
-        guard let dir = sender.representedObject as? URL, let info = TrayStore.info(dir) else { return }
+    /// 复制整盘 for a tray from the recent list (the current one goes through copyForChat).
+    func copyWholeTray(_ info: TrayInfo) {
         if !forceNewTray, info.dir.lastPathComponent == tray?.dir.lastPathComponent { copyForChat(); return }
         guard let text = try? String(contentsOf: info.file, encoding: .utf8) else { return }
         putForChat(text, sent: info.meta.sentCount ?? 0, count: info.meta.count, dir: info.dir)
-    }
-
-    @objc func recentReopen(_ sender: NSMenuItem) {
-        guard let dir = sender.representedObject as? URL, let info = TrayStore.info(dir) else { return }
-        reopen(info)
     }
 
     /// Go back to an earlier tray; captures land there again.
@@ -577,15 +527,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         pickUpPhone()
-        // Name the current tray, so it is clear which one captures go into.
-        if let t = tray, !forceNewTray {
-            let startsNew = handedOff ? L("（已复制出去，下次截取开新盘）", " (copied out; the next capture starts a new one)")
-                : t.isStale() ? L("（两小时没截取，下次开新盘）", " (idle for 2 hours; the next capture starts a new one)") : ""
-            openItem.title = L("打开收集盘：\(Self.short(t.meta.title)) · \(t.meta.count) 段", "Open tray: \(Self.short(t.meta.title)) · \(t.meta.count) items") + startsNew
-        } else {
-            openItem.title = L("打开收集盘（空，下次截取开新盘）", "Open tray (empty; the next capture starts a new one)")
-        }
-        recentItem.submenu = recentTraysMenu()
+        fillMenu(menu, forDot: false)   // names the current tray, so it is clear which one captures go into
     }
 
     func applicationWillTerminate(_ notification: Notification) {

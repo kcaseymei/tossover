@@ -42,9 +42,9 @@ enum HotkeyAction: Int, CaseIterable {
     }
     var title: String {
         switch self {
-        case .copyText: return L("框选复制文字", "Box → copy text")
-        case .addToTray: return L("框选放进这一盘", "Box → add to this tray")
-        case .newTray: return L("新开一盘并框选", "New tray, then box")
+        case .copyText: return L("框选复制文字", "Copy text from screen")
+        case .addToTray: return L("放进这一盘", "Add to this tray")
+        case .newTray: return L("新开一盘", "New tray")
         }
     }
     var defaultsKey: String { "shortcut.\(rawValue)" }
