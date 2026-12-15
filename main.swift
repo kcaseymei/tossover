@@ -329,7 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// 帮助和权限…: how to use, with a button to the permissions checklist (permissions.swift).
     @objc func showGuide() {
-        let k1 = Hotkeys.shared.display(.addToTray), k2 = Hotkeys.shared.display(.copyText), kN = Hotkeys.shared.display(.newTray)
+        let k1 = Hotkeys.shared.display(.addToTray), k2 = Hotkeys.shared.display(.copyText), kN = Hotkeys.shared.display(.newTray), kV = Hotkeys.shared.display(.pasteWhole)
         let menuWord = L("（菜单）", "(menu)")
         func key(_ k: String) -> String { k.isEmpty ? menuWord : k }
         let alert = NSAlert()
@@ -338,12 +338,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             \(key(k1))  放进这一盘：文字、截图和来源都进当前这一盘，旁边小条可以写批注。剪贴板里一直是整盘的交接那一行，贴给 Claude Code 等 agent。
             \(key(k2))  框选复制文字：只复制文字。
             \(key(kN))  新开一盘：上一盘的交接那一行放进剪贴板。
+            \(key(kV))  复制整盘（文字＋截图）：光标放在网页版 AI 的输入框里按，文字和截图逐张贴进去（需要辅助功能；不会按回车）。
             “复制整盘（文字＋截图）”给网页版 AI 用；复制后，下次截取自动开新盘。两小时没截取也会开新盘。
             快捷键在“设置…”里改。文字在这台 Mac 上识别，内容存在 ~/TossOver/trays。
             """, """
             \(key(k1))  Add to this tray: text, screenshot and source go into the current tray; the strip beside it takes a note. The clipboard always holds the tray's hand-off line for Claude Code or another agent.
             \(key(k2))  Copy text from screen: copies only the text.
             \(key(kN))  New tray: the previous tray's hand-off line goes on the clipboard.
+            \(key(kV))  Copy whole tray (text + screenshots): with the cursor in a web chat's box, pastes the text and each screenshot (needs Accessibility; never presses Return).
             Copy whole tray (text + screenshots) is for web chats; after it, the next capture starts a new tray. So does a capture after 2 hours without one.
             Change shortcuts in Settings…. Text is recognized on this Mac; everything stays in ~/TossOver/trays.
             """)
@@ -445,24 +447,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// fromMenu: chosen in the menu bar or floating-button menu, so the app in front may be the chat to paste into.
     @objc func copyForChat() { copyWhole(fromMenu: false) }
 
-    func copyWhole(fromMenu: Bool) {
+    /// ⌃⌥V: paste the whole tray into the chat box that has the keyboard (Casey, 2026-12-15).
+    func copyWhole(fromMenu: Bool, hotkey: Bool = false) {
         guard let tray, !forceNewTray, tray.meta.count > 0 else { flash(L("这一盘还是空的", "This tray is empty")); return }
         trayWindow.flush()
-        putForChat(tray.text, sent: tray.meta.sentCount ?? 0, count: tray.meta.count, dir: tray.dir, fromMenu: fromMenu)
+        putForChat(tray.text, sent: tray.meta.sentCount ?? 0, count: tray.meta.count, dir: tray.dir, fromMenu: fromMenu, hotkey: hotkey)
         handedOff = true
     }
 
-    func putForChat(_ text: String, sent: Int, count: Int, dir: URL, fromMenu: Bool = false) {
+    func putForChat(_ text: String, sent: Int, count: Int, dir: URL, fromMenu: Bool = false, hotkey: Bool = false) {
         // With Accessibility on and a chat box in front: text, then each screenshot with its own ⌘V (chatpaste.swift).
         let front = NSWorkspace.shared.frontmostApplication
         let sep = ChatClipboard.make(text, sent: sent, count: count, separate: true)
-        if fromMenu, ChatPaster.canRun(sep, front: front), let app = front {
+        if fromMenu || hotkey, ChatPaster.canRun(sep, front: front, minImages: hotkey ? 0 : 2), let app = front {
             clipboardHeld = true
             TrayStore.markHandedOff(dir)
             flash(L("正在逐张粘贴…", "Pasting one by one…"))
             ChatPaster.run(sep, into: app) { [weak self] pasted, total in
                 ChatClipboard.write(ChatClipboard.make(text, sent: sent, count: count))   // a later ⌘V still brings it all
-                self?.flash(pasted == total
+                self?.flash(pasted == total && total == 1 ? L("已贴上整盘文字", "Pasted the tray's text")
+                    : pasted == total
                     ? L("已贴上文字和 \(total - 1) 张截图", "Pasted the text and \(total - 1) screenshots")
                     : L("粘贴停了：窗口换了，贴了 \(pasted)/\(total)", "Paste stopped: the window changed, \(pasted)/\(total) pasted"))
             }
@@ -558,6 +562,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .copyText: grab()
         case .addToTray: grabToBasket()
         case .newTray: grabToNewTray()
+        case .pasteWhole: copyWhole(fromMenu: false, hotkey: true)
         }
     }
 

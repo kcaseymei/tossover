@@ -56,17 +56,18 @@ enum MenuBuilder {
     static func fill(_ menu: NSMenu, _ a: MenuActions, trayName: String?, count: Int, note: String = "") {
         menu.removeAllItems()
         menu.autoenablesItems = false
+        // Everything with a shortcut sits together at the top (Casey, 2026-12-15).
         for action in [HotkeyAction.copyText, .addToTray, .newTray] {
             let key = Hotkeys.shared.display(action)
             menu.addItem(ClosureItem(key.isEmpty ? action.title : action.title + "  " + key) { a.capture(action) })
         }
+        let kv = Hotkeys.shared.display(.pasteWhole)
+        menu.addItem(ClosureItem(kv.isEmpty ? MenuText.copyWhole : MenuText.copyWhole + "  " + kv, a.copyWhole))
         menu.addItem(.separator())
         menu.addItem(ClosureItem(MenuText.trayHeader(trayName, count: count, note: note), a.openTray))
-        for (title, run) in [(MenuText.handOff, a.handOff), (MenuText.copyWhole, a.copyWhole)] {
-            let item = ClosureItem(title, run)
-            item.indentationLevel = 1
-            menu.addItem(item)
-        }
+        let hand = ClosureItem(MenuText.handOff, a.handOff)
+        hand.indentationLevel = 1
+        menu.addItem(hand)
         let recent = NSMenuItem(title: MenuText.recent, action: nil, keyEquivalent: "")
         recent.submenu = a.recent()
         menu.addItem(recent)

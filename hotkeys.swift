@@ -19,7 +19,7 @@ struct Shortcut: Codable, Equatable {
 }
 
 enum HotkeyAction: Int, CaseIterable {
-    case copyText = 1, addToTray = 2, newTray = 3
+    case copyText = 1, addToTray = 2, newTray = 3, pasteWhole = 4
 
     /// ⌃⌥ + a right-hand letter (0.7.0): B = box into the tray, N = new tray, C = copy text.
     /// ⌃⌥ keeps clear of Chrome and Finder (⌘⇧N is incognito and New Folder there).
@@ -29,6 +29,7 @@ enum HotkeyAction: Int, CaseIterable {
         case .copyText: return Shortcut(code: UInt32(kVK_ANSI_C), mods: m, key: "C")
         case .addToTray: return Shortcut(code: UInt32(kVK_ANSI_B), mods: m, key: "B")
         case .newTray: return Shortcut(code: UInt32(kVK_ANSI_N), mods: m, key: "N")
+        case .pasteWhole: return Shortcut(code: UInt32(kVK_ANSI_V), mods: m, key: "V")   // Casey, 2026-12-15
         }
     }
     /// The defaults before 0.7.0 (⇧⌘2, ⇧⌘1, ⇧⌘N).
@@ -38,6 +39,7 @@ enum HotkeyAction: Int, CaseIterable {
         case .copyText: return Shortcut(code: UInt32(kVK_ANSI_2), mods: m, key: "2")
         case .addToTray: return Shortcut(code: UInt32(kVK_ANSI_1), mods: m, key: "1")
         case .newTray: return Shortcut(code: UInt32(kVK_ANSI_N), mods: m, key: "N")
+        case .pasteWhole: return defaultShortcut   // new in 0.7.0: nothing to move
         }
     }
     var title: String {
@@ -45,6 +47,7 @@ enum HotkeyAction: Int, CaseIterable {
         case .copyText: return L("框选复制文字", "Copy text from screen")
         case .addToTray: return L("放进这一盘", "Add to this tray")
         case .newTray: return L("新开一盘", "New tray")
+        case .pasteWhole: return MenuText.copyWhole
         }
     }
     var defaultsKey: String { "shortcut.\(rawValue)" }
@@ -91,7 +94,8 @@ final class Hotkeys {
         // The user's own shortcuts, after the clean-up above.
         let custom = HotkeyAction.allCases.filter { !onOld.contains($0) }.compactMap { stored($0) ?? nil }
         for a in onOld where custom.contains(a.defaultShortcut) {
-            d.set(try? JSONEncoder().encode(a.oldDefaultShortcut), forKey: a.defaultsKey)
+            // An action with no old default (paste whole tray) is switched off rather than clash.
+            d.set(a.oldDefaultShortcut == a.defaultShortcut ? Data() : try? JSONEncoder().encode(a.oldDefaultShortcut), forKey: a.defaultsKey)
         }
     }
 

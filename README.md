@@ -32,6 +32,7 @@ Just need the words? **⌃⌥C** copies the text of any box, with no tray and no
 - **Old trays are cleaned up, your way.** Trays live only on your Mac, in `~/TossOver/trays`, one folder each (`tray.md` holds the text). By default, screenshots go to the Trash after 30 days (the text stays, so agents can still search it) and whole trays after a year. Settings → Trays lets you pick other times or keep everything, and says under each choice what you lose. The tray in use is never touched, and nothing is deleted outright: drag things back from the Trash until you empty it.
 - **Settings.** *Settings…* (⌘,) in the menu, or on the floating button: start at login, floating button, language, what the clipboard gets, old-tray cleanup and the shortcuts.
 - **One-click connect.** *Connect › Agent…* in the menu links Claude Code, the Claude desktop app, Codex or Cursor, so the agent fetches your trays and searches old ones itself.
+- **⌃⌥V — copy whole tray into a chat.** With the cursor in ChatGPT's or Claude's box, it pastes the tray's text and then each screenshot with its own paste (needs Accessibility; it checks the same window is still in front before each paste and never presses Return). Without Accessibility, or outside a text box, it copies the text and one stitched image for you to paste.
 - **⌃⌥C — just the text.** Box an area and its text goes straight to the clipboard, with wrapped lines joined and lists kept.
 
 A tray is a plain markdown file:
@@ -109,7 +110,7 @@ The server only reads `~/TossOver/trays` (and the older `~/TossOver/baskets`); i
 ## Good to know
 
 - The interface is in Chinese or English, following your system language; change it in Settings → General.
-- The three shortcuts can be changed or switched off in Settings → Shortcuts. They are global: while TossOver runs, other apps do not receive the same combination. The defaults, ⌃⌥B, ⌃⌥N and ⌃⌥C, stay clear of Chrome and Finder; window managers such as Rectangle or Magnet use ⌃⌥C to center a window, so change one of them if you use those. Before 0.7.0 the defaults were ⌘⇧1, ⌘⇧N and ⌘⇧2; if you had set your own, you keep it.
+- The four shortcuts can be changed or switched off in Settings → Shortcuts. They are global: while TossOver runs, other apps do not receive the same combination. The defaults, ⌃⌥B, ⌃⌥N, ⌃⌥C and ⌃⌥V, stay clear of Chrome and Finder; window managers such as Rectangle or Magnet use ⌃⌥C to center a window, so change one of them if you use those. Before 0.7.0 the defaults were ⌘⇧1, ⌘⇧N and ⌘⇧2; if you had set your own, you keep it.
 - Jump links (`#:~:text=`) work in Chrome, Edge, Safari and other browsers that support text fragments.
 - A capture from a PDF (in Preview, or a local PDF open in the browser) records its page, e.g. `File: /…/report.pdf, page 12`. When the page carries a different printed number (a book whose page 1 is the 15th sheet), both are shown: `page 15 (printed page 1)`. The page is found by searching the recognized text in the PDF's own text, on your Mac. Scanned PDFs, very short captures and text that appears on two near-identical pages get no page rather than a guess. Clicking the line in the tray window opens the PDF at that page. PDFs on the web keep their URL only; nothing is downloaded.
 - OCR cannot read keyboard symbols such as ⌘ and may miss a list number; the screenshot is always there for the agent to check.

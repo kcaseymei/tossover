@@ -594,25 +594,25 @@ for lang in ["zh", "en"] {
     MenuBuilder.fill(m, acts(dot: false), trayName: "部署步骤", count: 3)
     let t = menuTitles(m).map { $0.replacingOccurrences(of: #"  .*$"#, with: "", options: .regularExpression) }
     let want = lang == "zh"
-        ? ["框选复制文字", "放进这一盘", "新开一盘", "─", "这一盘：部署步骤（3）", "交给 AI（路径）", "复制整盘（文字＋截图）", "最近的托盘", "─", "连接", "设置…", "帮助和权限…", "─", "退出 TossOver"]
-        : ["Copy text from screen", "Add to this tray", "New tray", "─", "This tray: 部署步骤 (3)", "Hand to AI (path)", "Copy whole tray (text + screenshots)", "Recent trays", "─", "Connect", "Settings…", "Help & permissions…", "─", "Quit TossOver"]
+        ? ["框选复制文字", "放进这一盘", "新开一盘", "复制整盘（文字＋截图）", "─", "这一盘：部署步骤（3）", "交给 AI（路径）", "最近的托盘", "─", "连接", "设置…", "帮助和权限…", "─", "退出 TossOver"]
+        : ["Copy text from screen", "Add to this tray", "New tray", "Copy whole tray (text + screenshots)", "─", "This tray: 部署步骤 (3)", "Hand to AI (path)", "Recent trays", "─", "Connect", "Settings…", "Help & permissions…", "─", "Quit TossOver"]
     check(t == want, "menu-bar layout (\(lang)): \(t)")
     check(!menuTitles(m).contains { $0.contains("→") || $0.contains("框选放进") || $0.contains("then box") }, "no Box → prefixes (\(lang))")
-    check(m.items[5].indentationLevel == 1 && m.items[6].indentationLevel == 1, "hand-off and copy whole sit under the tray header")
+    check(m.items[6].indentationLevel == 1, "hand-off sits under the tray header")
     check(menuTitles(m.items[9].submenu!) == [MenuText.connectAgent, "Phone AI test"], "Connect › Agent…, Phone AI… (\(lang))")
     check(m.items.last?.keyEquivalent == "q" && m.items[10].keyEquivalent == ",", "⌘Q and ⌘,")
     let d = NSMenu()
     MenuBuilder.fill(d, acts(dot: true, tray: false, phone: false), trayName: nil, count: 0)
     check(d.items.last?.title == MenuText.hideDot && !menuTitles(d).contains(MenuText.quit), "floating menu ends with Hide, no Quit (\(lang))")
-    check(d.items[4].title == L("这一盘：空（下次截取开新盘）", "This tray: empty (the next capture starts one)") && !d.items[5].isEnabled && !d.items[6].isEnabled, "no tray: header says empty, copy items off")
+    check(d.items[5].title == L("这一盘：空（下次截取开新盘）", "This tray: empty (the next capture starts one)") && !d.items[3].isEnabled && !d.items[6].isEnabled, "no tray: header says empty, copy items off")
     check(menuTitles(d.items[9].submenu!) == [MenuText.connectAgent], "public build: Connect › Agent… only")
 }
 Lang.forced = "zh"
 menuLog = []
 let mm = NSMenu(); MenuBuilder.fill(mm, acts(dot: false), trayName: "x", count: 1)
-for i in [0, 1, 2, 4, 5, 6, 10, 11, 13] { (mm.items[i] as? ClosureItem)?.perform(Selector(("fire"))) }
+for i in [0, 1, 2, 3, 5, 6, 10, 11, 13] { (mm.items[i] as? ClosureItem)?.perform(Selector(("fire"))) }
 (mm.items[9].submenu!.items[0] as? ClosureItem)?.perform(Selector(("fire")))
-check(menuLog == ["capture \(HotkeyAction.copyText.rawValue)", "capture \(HotkeyAction.addToTray.rawValue)", "capture \(HotkeyAction.newTray.rawValue)", "open", "hand", "whole", "settings", "help", "quit", "agent"], "each item runs its action: \(menuLog)")
+check(menuLog == ["capture \(HotkeyAction.copyText.rawValue)", "capture \(HotkeyAction.addToTray.rawValue)", "capture \(HotkeyAction.newTray.rawValue)", "whole", "open", "hand", "settings", "help", "quit", "agent"], "each item runs its action: \(menuLog)")
 // Recent trays: current first with "(当前)", each with copy hand-off, copy whole, switch; All trays… last
 let rdir = FileManager.default.temporaryDirectory.appendingPathComponent("tossover-menu-\(UUID().uuidString)")
 setenv("TOSSOVER_ROOT", rdir.path, 1)
@@ -641,6 +641,15 @@ check(!ChatPaster.canRun(ChatCopy(text: "t", images: ["/a.png", "/b.png"]), fron
 let sepSrc = try! String(contentsOfFile: "chatpaste.swift", encoding: .utf8)
 check(!sepSrc.contains("virtualKey: 36") && !sepSrc.contains("virtualKey: 76"), "the paste run never presses Return")
 check(ChatPaster.gap >= 0.08 && ChatPaster.gap <= 0.3, "gap between pastes within the tested 80–300 ms")
+
+// ⌃⌥V pastes the whole tray (Casey, 2026-12-15)
+check(HotkeyAction.pasteWhole.defaultShortcut.display == "⌃⌥V", "paste whole tray defaults to ⌃⌥V")
+check(Set(HotkeyAction.allCases.map { $0.defaultShortcut.display }).count == HotkeyAction.allCases.count, "default shortcuts are all different")
+let vClash = migrated { store($0, .copyText, HotkeyAction.pasteWhole.defaultShortcut) }   // the user put ⌃⌥V on copy text
+check(vClash.data(forKey: HotkeyAction.pasteWhole.defaultsKey) == Data(), "clash with ⌃⌥V: paste whole tray starts switched off")
+Lang.forced = "zh"
+let vm = NSMenu(); MenuBuilder.fill(vm, acts(dot: false), trayName: "x", count: 1)
+check(vm.items[3].title == "复制整盘（文字＋截图）  ⌃⌥V", "copy whole tray sits with the other shortcuts, showing ⌃⌥V: \(vm.items[3].title)")
 
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

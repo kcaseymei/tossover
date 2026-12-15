@@ -106,3 +106,11 @@ It runs only when:
 Before every ⌘V it checks the same app is in front and a text box still has the keyboard, and stops otherwise. It never presses Return. Afterwards the clipboard holds the usual text + stitched image.
 
 From the card ▾ or the tray window, or when the checks fail, it copies the stitched version as before. Casey tries it by hand on `pages/paste-test.html` (a local page that counts pasted images) before using it in a real chat.
+
+## ⌃⌥V: copy whole tray (Casey, 2026-12-15)
+
+Copy whole tray gets the shortcut ⌃⌥V and moves up into the shortcut group at the top of both menus (Casey: it has a shortcut, so it sits with the others). Under the tray header only 交给 AI（路径） stays.
+- With the cursor in a chat box, ⌃⌥V pastes the text and every screenshot, even when there are only 0–1 of them.
+- It waits for ⌃⌥ to be released before the first ⌘V.
+- The guards are the same as from the menu. Without them it copies the stitched version.
+- The shortcut can be changed in Settings → Shortcuts. If a user already had ⌃⌥V on another action when shortcuts were migrated, this one starts switched off.

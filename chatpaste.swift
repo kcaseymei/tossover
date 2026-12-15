@@ -37,10 +37,11 @@ enum ChatPaster {
         return AXUIElementIsAttributeSettable(e, kAXValueAttribute as CFString, &settable) == .success && settable.boolValue
     }
 
-    /// Whether a paste run may start: Accessibility on, more than one screenshot, another app in front
-    /// with a text box that has the keyboard.
-    static func canRun(_ c: ChatCopy, front: NSRunningApplication?) -> Bool {
-        guard !running, AXIsProcessTrusted(), c.images.count > 1, let f = front,
+    /// Whether a paste run may start: Accessibility on, enough screenshots (from the menu: more than one,
+    /// since one pastes fine as it is; from ⌃⌥V: any, the shortcut means "paste it here"), another app
+    /// in front with a text box that has the keyboard.
+    static func canRun(_ c: ChatCopy, front: NSRunningApplication?, minImages: Int = 2) -> Bool {
+        guard !running, AXIsProcessTrusted(), c.images.count >= minImages, let f = front,
               f.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return false }
         return focusedTakesText(in: f)
     }
@@ -51,7 +52,14 @@ enum ChatPaster {
         let all = steps(c)
         running = true
         var i = 0
+        var waited = 0.0
         func next() {
+            // After ⌃⌥V the keys may still be down; ⌘V with ⌃⌥ held is a different shortcut. Wait (up to 2 s).
+            if !CGEventSource.flagsState(.hidSystemState).intersection([.maskControl, .maskAlternate, .maskShift, .maskCommand]).isEmpty, waited < 2 {
+                waited += 0.05
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { next() }
+                return
+            }
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
             guard front == app.processIdentifier, focusedTakesText(in: app) else { running = false; done(i, all.count); return }
             let pb = NSPasteboard.general
