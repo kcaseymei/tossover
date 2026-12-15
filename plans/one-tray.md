@@ -31,8 +31,13 @@ Recent Trays showed many trays named "Claude" (Claude desktop's window title) an
 - A window title is weak when, after cleaning, it is empty, equals the app name, or is an image file name (with a "(W×H)" size or an image extension).
 - With a weak title the tray is named from the first note; with no note, from the first words of the recognized text (6 words, at most 30 characters); otherwise app + time.
 - A better name replaces a weaker one when it arrives later: recognized text replaces app + time, and a note replaces both. A name typed by hand (rename) is never replaced.
-- Only the name and the heading change. The folder keeps its first name, because screenshots are still being written there.
-- `TrayMeta.nameFrom` records where the name came from ("app", "text", "note"; nil = window title). Older tray.json files read fine.
+- Only the name and the heading change. The folder keeps its first name, because screenshots are still being written there. Casey confirmed this on 2026-12-15: only a name she types herself moves the folder. A " 2" folder suffix only means another tray with the same app and time already exists.
+- `TrayMeta.nameFrom` records where the name came from ("app", "text", "chip", "note"; nil = window title). Older tray.json files read fine.
+
+Changes after the first test round (Casey, 2026-12-15):
+- A note made only of chip requests ("Summarize", "总结一下", including the old "… this" wording) is not a typed note and never names a tray on its own.
+- With a chip on the first capture, the name is the chip, then "：", then the first words of the text, cut at 20 characters (English on a whole word). Example: "Summarize：原来已经换好了…". Order: app + time < words < chip + words < words typed in the note. A later capture's chip does not rename the tray. A tray with a window-title name keeps it.
+- ⌘ misread before Q or Z in Chinese text is fixed for 8, °, 36 and 38, as in "36Q 退出".
 
 ## Copy for chat and the Claude desktop app (Casey, 2026-12-14)
 
