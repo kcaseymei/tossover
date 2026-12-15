@@ -133,10 +133,10 @@ final class PermissionsWindow: NSObject, NSWindowDelegate {
     }
 
     private func row(title: String, tag: String, detail: String, state: NSTextField?, button: NSButton?) -> NSView {
-        let head = NSStackView(views: [label(title, size: 13, weight: .semibold), label(tag, size: 11, color: .secondaryLabelColor)])
+        let head = NSStackView(views: [label(title, size: 14, weight: .semibold), label(tag, size: 11, color: .secondaryLabelColor)])
         head.orientation = .horizontal
         head.spacing = 6
-        var lines: [NSView] = [head, label(detail, color: .secondaryLabelColor)]
+        var lines: [NSView] = [head, label(detail, size: 11, color: .secondaryLabelColor)]
         if let state { lines.append(state) }
         let text = NSStackView(views: lines)
         text.orientation = .vertical
