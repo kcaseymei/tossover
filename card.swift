@@ -152,7 +152,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     /// 交给 AI: the note is final; the hand-off line for the whole tray goes on the clipboard and the strip closes.
-    /// The tray stays open: later captures join it.
+    /// The next capture starts a new tray (main.swift handOff).
     @objc func handOff() {
         commit()
         onHandOff?()
@@ -424,8 +424,8 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         handButton = NSButton(title: Self.handTitle, target: self, action: #selector(handOff))
         handButton.bezelStyle = .rounded
         handButton.bezelColor = .controlAccentColor
-        handButton.toolTip = L("剪贴板里放好整盘的交接那一行，粘贴给 agent；这一盘还开着，之后截的还放进来",
-                                 "Put the whole tray's hand-off line on the clipboard to paste to your agent; the tray stays open for later captures")
+        handButton.toolTip = L("剪贴板里放好整盘的交接那一行，粘贴给 agent；下次截取开新盘",
+                                 "Put the whole tray's hand-off line on the clipboard to paste to your agent; the next capture starts a new tray")
         intentButton = NSButton(title: "▾", target: self, action: #selector(showIntents(_:)))
         intentButton.bezelStyle = .rounded
         intentButton.toolTip = L("常用要求：总结、解释、翻译、找出处", "Common requests: summarize, explain, translate, find the source")
