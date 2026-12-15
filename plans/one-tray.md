@@ -81,5 +81,5 @@ Casey's resume captures in Preview had no file or page line: TossOver's Accessib
 - First launch (or Screen Recording still off): a "Permissions TossOver uses" window. Each row says what the permission is for, whether it is required, and whether it is on. Screen Recording is required and turns orange when off. Accessibility is optional. Automation has no button, since macOS asks once per browser. The menu item "Permissions…" opens it again and replaces "Allow reading local file paths…".
 - Before macOS's own Accessibility dialog, our explanation comes first: it is used for one thing, never clicks or types, and macOS calls it "control this computer" for every app. Only "Continue" opens the system prompt.
 - A one-time hint on the card: a capture from a document app (Preview, Word, Pages, Acrobat, or a .pdf/.doc/.docx/.pages title) that got no file path, with Accessibility off. Answering it or closing the card ends it for good.
-- Pictures: pages/permissions-2026-12-15/. Looks are Casey's call.
+- Pictures were sent to Casey in chat (PNGs are not kept in git). Looks are Casey's call.
 
