@@ -93,3 +93,16 @@ The menu-bar menu and the floating-button menu share one layout (`menus.swift`):
 - 连接 › 连接 Agent… / 连接手机 AI… (the phone item only in PHONE builds; its text lives in main.swift so the public build has none). Then 设置… ⌘, and 帮助和权限…, which merges the guide and the permissions checklist (the guide has a 权限… button).
 - The menu bar ends with 退出 TossOver ⌘Q; the floating button ends with 隐藏悬浮按钮.
 - Not in this round: pasting screenshots one by one with ⌘V (needs Accessibility, a frontmost-app check before each ⌘V, never Return). Copy whole tray still pastes one stitched image.
+
+## Copy whole tray, one screenshot at a time (Casey, 2026-12-15)
+
+Chromium takes only the first image of a multi-image paste. With Accessibility on, Copy whole tray chosen from the menu bar or floating-button menu pastes the text, then each screenshot with its own ⌘V, 0.3 s apart (`chatpaste.swift`).
+
+It runs only when:
+- there is more than one screenshot;
+- another app is in front;
+- that app's focused element takes text (Chromium apps get AXManualAccessibility so they answer).
+
+Before every ⌘V it checks the same app is in front and a text box still has the keyboard, and stops otherwise. It never presses Return. Afterwards the clipboard holds the usual text + stitched image.
+
+From the card ▾ or the tray window, or when the checks fail, it copies the stitched version as before. Casey tries it by hand on `pages/paste-test.html` (a local page that counts pasted images) before using it in a real chat.

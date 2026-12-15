@@ -631,5 +631,16 @@ check(picked == ["copy \(r1.meta.title)", "whole \(r1.meta.title)", "switch \(r1
 unsetenv("TOSSOVER_ROOT")
 try? FileManager.default.removeItem(at: rdir)
 
+// Copy whole tray, one screenshot at a time (Casey, 2026-12-15)
+let sepc = ChatClipboard.make(kt.text, sent: 0, count: 2, separate: true)
+check(sepc.text.hasPrefix(L("（2 张截图按顺序贴在下面", "(The 2 screenshots follow below")) || sepc.images.count < 2, "separate: intro says they follow in order: \(sepc.text.prefix(40))")
+check(ChatPaster.steps(ChatCopy(text: "t", images: ["/a.png", "/b.png"])) == [.text("t"), .image("/a.png"), .image("/b.png")], "paste steps: text, then each image")
+check(!ChatPaster.canRun(ChatCopy(text: "t", images: ["/a.png"]), front: NSWorkspace.shared.frontmostApplication), "one screenshot: no paste run")
+check(!ChatPaster.canRun(ChatCopy(text: "t", images: ["/a.png", "/b.png"]), front: nil), "no app in front: no paste run")
+check(!ChatPaster.canRun(ChatCopy(text: "t", images: ["/a.png", "/b.png"]), front: NSRunningApplication.current), "TossOver itself in front: no paste run")
+let sepSrc = try! String(contentsOfFile: "chatpaste.swift", encoding: .utf8)
+check(!sepSrc.contains("virtualKey: 36") && !sepSrc.contains("virtualKey: 76"), "the paste run never presses Return")
+check(ChatPaster.gap >= 0.08 && ChatPaster.gap <= 0.3, "gap between pastes within the tested 80–300 ms")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

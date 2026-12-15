@@ -16,7 +16,8 @@ struct ChatCopy: Equatable {
 enum ChatClipboard {
     /// The tray's markdown made into chat text. Each screenshot line becomes "（截图：附图 k）";
     /// when part of the tray was handed off before, only the new items' screenshots are attached.
-    static func make(_ trayText: String, sent: Int = 0, count: Int = 0,
+    /// separate: the screenshots are pasted one by one after the text (chatpaste.swift), not stitched.
+    static func make(_ trayText: String, sent: Int = 0, count: Int = 0, separate: Bool = false,
                      exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> ChatCopy {
         var out: [String] = [], images: [String] = []
         var n = 0
@@ -38,7 +39,10 @@ enum ChatClipboard {
         var text = out.joined(separator: "\n")
         if let note = TrayStore.sentNote(sent: sent, count: count) { text = note + "\n\n" + text }
         if !images.isEmpty {
-            let intro = images.count == 1
+            let intro = separate && images.count > 1
+                ? L("（\(images.count) 张截图按顺序贴在下面，是附图 1–\(images.count)。）",
+                    "(The \(images.count) screenshots follow below in order: image 1–\(images.count).)")
+                : images.count == 1
                 ? L("（截图作为图片一起贴上了。）", "(The screenshot is pasted along with this text as an image.)")
                 : L("（\(images.count) 张截图拼成了一张图一起贴上，从上到下是附图 1–\(images.count)。）",
                     "(\(images.count) screenshots are pasted along with this text as one image, top to bottom: image 1–\(images.count).)")

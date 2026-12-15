@@ -235,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             capture: { [weak self] a in DispatchQueue.main.async { self?.capture(a) } },
             openTray: later { [weak self] in self?.openBasket() },
             handOff: current == nil ? nil : later { [weak self] in self?.handOff() },
-            copyWhole: current == nil ? nil : later { [weak self] in self?.copyForChat() },
+            copyWhole: current == nil ? nil : later { [weak self] in self?.copyWhole(fromMenu: true) },
             recent: { [weak self] in self?.recentTraysMenu() ?? NSMenu() },
             connectAgent: later { [weak self] in self?.showConnect() },
             connectPhone: phone,
@@ -442,14 +442,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// 复制整盘 (strip ▾, floating button, menu bar, tray window): clean text and the screenshots
     /// (stitched into one image when there are several) for ChatGPT / Claude in a browser or the Claude app.
-    @objc func copyForChat() {
+    /// fromMenu: chosen in the menu bar or floating-button menu, so the app in front may be the chat to paste into.
+    @objc func copyForChat() { copyWhole(fromMenu: false) }
+
+    func copyWhole(fromMenu: Bool) {
         guard let tray, !forceNewTray, tray.meta.count > 0 else { flash(L("这一盘还是空的", "This tray is empty")); return }
         trayWindow.flush()
-        putForChat(tray.text, sent: tray.meta.sentCount ?? 0, count: tray.meta.count, dir: tray.dir)
+        putForChat(tray.text, sent: tray.meta.sentCount ?? 0, count: tray.meta.count, dir: tray.dir, fromMenu: fromMenu)
         handedOff = true
     }
 
-    func putForChat(_ text: String, sent: Int, count: Int, dir: URL) {
+    func putForChat(_ text: String, sent: Int, count: Int, dir: URL, fromMenu: Bool = false) {
+        // With Accessibility on and a chat box in front: text, then each screenshot with its own ⌘V (chatpaste.swift).
+        let front = NSWorkspace.shared.frontmostApplication
+        let sep = ChatClipboard.make(text, sent: sent, count: count, separate: true)
+        if fromMenu, ChatPaster.canRun(sep, front: front), let app = front {
+            clipboardHeld = true
+            TrayStore.markHandedOff(dir)
+            flash(L("正在逐张粘贴…", "Pasting one by one…"))
+            ChatPaster.run(sep, into: app) { [weak self] pasted, total in
+                ChatClipboard.write(ChatClipboard.make(text, sent: sent, count: count))   // a later ⌘V still brings it all
+                self?.flash(pasted == total
+                    ? L("已贴上文字和 \(total - 1) 张截图", "Pasted the text and \(total - 1) screenshots")
+                    : L("粘贴停了：窗口换了，贴了 \(pasted)/\(total)", "Paste stopped: the window changed, \(pasted)/\(total) pasted"))
+            }
+            return
+        }
         let c = ChatClipboard.make(text, sent: sent, count: count)
         ChatClipboard.write(c)
         clipboardHeld = true   // later captures leave it there until the next explicit copy
@@ -507,9 +525,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// 复制整盘 for a tray from the recent list (the current one goes through copyForChat).
     func copyWholeTray(_ info: TrayInfo) {
-        if !forceNewTray, info.dir.lastPathComponent == tray?.dir.lastPathComponent { copyForChat(); return }
+        if !forceNewTray, info.dir.lastPathComponent == tray?.dir.lastPathComponent { copyWhole(fromMenu: true); return }
         guard let text = try? String(contentsOf: info.file, encoding: .utf8) else { return }
-        putForChat(text, sent: info.meta.sentCount ?? 0, count: info.meta.count, dir: info.dir)
+        putForChat(text, sent: info.meta.sentCount ?? 0, count: info.meta.count, dir: info.dir, fromMenu: true)
     }
 
     /// Go back to an earlier tray; captures land there again.
