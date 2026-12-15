@@ -33,3 +33,23 @@ Recent Trays showed many trays named "Claude" (Claude desktop's window title) an
 - A better name replaces a weaker one when it arrives later: recognized text replaces app + time, and a note replaces both. A name typed by hand (rename) is never replaced.
 - Only the name and the heading change. The folder keeps its first name, because screenshots are still being written there.
 - `TrayMeta.nameFrom` records where the name came from ("app", "text", "note"; nil = window title). Older tray.json files read fine.
+
+## Copy for chat and the Claude desktop app (Casey, 2026-12-14)
+
+Audience: people who use ChatGPT / Claude in a browser or the Claude desktop app, where a file path cannot be opened.
+
+Paste experiment (2026-12-14). A local test page logged what each browser's paste event received. WebKit was tested through WKWebView (Safari's engine) and Chromium through a throwaway Chrome with a temporary profile (the Claude desktop app is also Chromium).
+
+| Pasteboard shape | WebKit (Safari) | Chromium (Chrome, Claude app) |
+|---|---|---|
+| one item: text + PNG | text + 1 image | text + 1 image |
+| items: text, PNG, PNG | text + 2 images | text + 1 image (first) |
+| text + file URLs | text only | text only |
+| file URLs / Finder filenames only | 2 files | 1 file |
+| text + HTML with data-URI images | text + HTML (2 img tags), no files | same |
+
+How chatgpt.com and claude.ai treat a paste that has both text and files was not tested (that needs Casey's accounts).
+
+Built so far (not wired into the menus yet):
+- `chatcopy.swift`: clean text without screenshot paths ("（截图：附图 k）"), only the new items' screenshots after a hand-off, and the pasteboard as a text item plus one PNG item per screenshot.
+- Connect: the Claude desktop app is a fourth agent. It writes `mcpServers.tossover` in `~/Library/Application Support/Claude/claude_desktop_config.json`, keeps the other settings, and makes a backup first; the app must be quit (⌘Q) and reopened.

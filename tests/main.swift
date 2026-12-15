@@ -191,6 +191,25 @@ try? "{\"mcpServers\":{\"tossover\":{\"type\":\"stdio\",\"command\":\"\(server)\
 check(AgentConnect.link(.claudeCode, server: server) == .connected, "claude code: an existing user entry reads as connected")
 check(AgentConnect.plan(.claudeCode, connect: true, server: server).summary.contains("mcp remove --scope user tossover"), "claude code: replacing says it removes the old entry first")
 
+// Claude desktop app: same JSON shape, its other settings kept
+let deskFile = fakeHome.appendingPathComponent("Library/Application Support/Claude/claude_desktop_config.json")
+check(AgentConnect.configFile(.claudeDesktop) == deskFile, "claude desktop: config file path")
+try? FileManager.default.createDirectory(at: deskFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+try? "{\"mcpServers\":{\"screenpipe\":{\"command\":\"/x/sp\"}},\"preferences\":{\"a\":1},\"coworkUserFilesPath\":\"/u/files\"}".write(to: deskFile, atomically: true, encoding: .utf8)
+check(AgentConnect.isInstalled(.claudeDesktop), "claude desktop: found by its support folder")
+check(AgentConnect.link(.claudeDesktop, server: server) == .notConnected, "claude desktop: not connected yet")
+let deskPlan = AgentConnect.plan(.claudeDesktop, connect: true, server: server)
+check(deskPlan.summary.contains(server) && deskPlan.summary.contains("⌘Q"), "claude desktop: summary shows the entry and says to restart")
+_ = try? deskPlan.apply()
+let dj = (try? JSONSerialization.jsonObject(with: Data(contentsOf: deskFile))) as? [String: Any]
+let dsv = dj?["mcpServers"] as? [String: Any]
+check((dsv?["tossover"] as? [String: Any])?["command"] as? String == server && dsv?["screenpipe"] != nil
+      && (dj?["preferences"] as? [String: Any])?["a"] as? Int == 1 && dj?["coworkUserFilesPath"] as? String == "/u/files", "claude desktop: entry added, other servers and settings kept")
+check(AgentConnect.link(.claudeDesktop, server: server) == .connected, "claude desktop: connected")
+check(((try? FileManager.default.contentsOfDirectory(atPath: deskFile.deletingLastPathComponent().path)) ?? []).contains { $0.hasPrefix("claude_desktop_config.json.tossover-backup-") }, "claude desktop: backup made")
+_ = try? AgentConnect.plan(.claudeDesktop, connect: false, server: server).apply()
+check(AgentConnect.link(.claudeDesktop, server: server) == .notConnected && ((try? JSONSerialization.jsonObject(with: Data(contentsOf: deskFile))) as? [String: Any])?["preferences"] != nil, "claude desktop: disconnect removes only tossover")
+
 // Image-first captures (E). Fixture numbers measured with Vision on real captures and generated images.
 let fixtures: [(String, OCRStats, Bool)] = [
     ("english prose",              OCRStats(lines: 5,  chars: 387, coverage: 0.30, confidence: 1.00), false),
@@ -439,6 +458,32 @@ mt.modify(1) { $0.text = "recognized words"; $0.note = "a note" }
 check(mt.meta.title == "我的名字" && mt.text.hasPrefix("# 我的名字\n"), "manual rename survives text and note")
 // Old trays (no nameFrom in tray.json) keep their names
 check((try? JSONDecoder().decode(TrayMeta.self, from: Data(#"{"title":"x","titleEdited":false,"baseTitle":"x","created":0,"lastCapture":0,"count":1,"sources":[]}"#.utf8)))?.nameFrom == nil, "old tray.json still reads")
+
+// Clipboard contents: Hand to AI (path line) vs Copy for chat (clean text + screenshots as images)
+var k1 = Capture(); k1.app = "Preview"; k1.windowTitle = "Q3 report.pdf"; k1.filePath = "/Users/x/Q3 report.pdf"; k1.text = "Revenue by region"
+var k2 = Capture(); k2.app = "Google Chrome"; k2.windowTitle = "Chart page"; k2.url = "https://example.com/c"; k2.jumpLink = "https://example.com/c#:~:text=a"; k2.text = "Figure 2"; k2.imageFirst = true
+let kt = Tray(first: k1, now: t0); kt.add(k1, now: t0); kt.modify(1) { $0.note = "看第二季度" }; kt.add(k2, now: t0)
+let pngBytes: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3]
+for n in 1...2 { FileManager.default.createFile(atPath: kt.dir.appendingPathComponent("\(n).png").path, contents: Data(pngBytes)) }
+let line = TrayStore.handoffLine(kt.file, sent: 0, count: 2)
+check(line.contains(kt.file.path), "hand to AI: clipboard is the line with the tray file path")
+let cc = ChatClipboard.make(kt.text, sent: 0, count: 2)
+check(!cc.text.contains(kt.dir.path) && !cc.text.contains(".png"), "chat: no screenshot paths in the text")
+check(cc.images == [kt.dir.appendingPathComponent("1.png").path, kt.dir.appendingPathComponent("2.png").path], "chat: both screenshots attached, in order")
+check(cc.text.contains("（截图：附图 1）") && cc.text.contains("（截图：附图 2）") && cc.text.hasPrefix("（2 张截图作为图片一起贴上了"), "chat: text points to image 1 and 2")
+check(cc.text.contains("文件：/Users/x/Q3 report.pdf") && cc.text.contains("来源：https://example.com/c") && cc.text.contains("跳到原文：https://example.com/c#:~:text=a"), "chat: sources and jump links kept")
+check(cc.text.contains("> Revenue by region") && cc.text.contains("批注：看第二季度") && cc.text.contains("## 材料 2 · Google Chrome · Chart page"), "chat: text, notes and item headings kept")
+let pb = NSPasteboard(name: NSPasteboard.Name("tossover-tests-\(UUID().uuidString)"))
+ChatClipboard.write(cc, to: pb)
+let pitems = pb.pasteboardItems ?? []
+check(pitems.count == 3 && pitems[0].string(forType: .string) == cc.text && pitems[1].data(forType: .png) == Data(pngBytes) && pitems[2].data(forType: .png) != nil,
+      "chat: pasteboard = text item + one PNG item per screenshot")
+check(pitems.dropFirst().allSatisfy { $0.string(forType: .string) == nil && $0.types.contains(.png) }, "chat: image items carry only the image")
+pb.releaseGlobally()
+let cs2 = ChatClipboard.make(kt.text, sent: 1, count: 2)
+check(cs2.images == [kt.dir.appendingPathComponent("2.png").path] && cs2.text.hasPrefix("（截图作为图片一起贴上了。）\n\n第 1 段之前已经交过"), "chat: after a hand-off only new items' screenshots, with the sent note")
+try? FileManager.default.removeItem(at: kt.dir.appendingPathComponent("1.png"))
+check(ChatClipboard.make(kt.text).images.count == 1, "chat: a missing screenshot file is left out")
 
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

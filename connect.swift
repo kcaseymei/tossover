@@ -1,15 +1,16 @@
-// Connecting tossover-mcp to agents: Claude Code, Codex and Cursor.
+// Connecting tossover-mcp to agents: Claude Code, Codex, Cursor and the Claude desktop app.
 // The app shows the exact change and asks first (connectwindow.swift); this file only plans and applies.
 // Every config file is copied to "<file>.tossover-backup-<time>" before it is changed.
 // Foundation only, so tests can run it against a temporary home folder (TOSSOVER_HOME).
 import Foundation
 
 enum Agent: String, CaseIterable {
-    case claudeCode, codex, cursor
+    case claudeCode, claudeDesktop, codex, cursor
 
     var name: String {
         switch self {
         case .claudeCode: return "Claude Code"
+        case .claudeDesktop: return L("Claude 桌面版", "Claude desktop app")
         case .codex: return "Codex"
         case .cursor: return "Cursor"
         }
@@ -55,6 +56,8 @@ enum AgentConnect {
         case .claudeCode: return home.appendingPathComponent(".claude.json")
         case .codex: return home.appendingPathComponent(".codex/config.toml")
         case .cursor: return home.appendingPathComponent(".cursor/mcp.json")
+        // Claude desktop app, local MCP servers (support.claude.com 10949351; checked 2026-12-14)
+        case .claudeDesktop: return home.appendingPathComponent("Library/Application Support/Claude/claude_desktop_config.json")
         }
     }
 
@@ -77,6 +80,9 @@ enum AgentConnect {
         case .codex:
             return fm.fileExists(atPath: "\(h)/.codex")
                 || ["/opt/homebrew/bin/codex", "/usr/local/bin/codex", "\(h)/.local/bin/codex"].contains { fm.isExecutableFile(atPath: $0) }
+        case .claudeDesktop:
+            return fm.fileExists(atPath: "/Applications/Claude.app") || fm.fileExists(atPath: "\(h)/Applications/Claude.app")
+                || fm.fileExists(atPath: "\(h)/Library/Application Support/Claude")
         case .cursor:
             return fm.fileExists(atPath: "/Applications/Cursor.app") || fm.fileExists(atPath: "\(h)/Applications/Cursor.app")
                 || fm.fileExists(atPath: "\(h)/.cursor")
@@ -96,7 +102,7 @@ enum AgentConnect {
     static func currentCommand(_ a: Agent) -> String? {
         let file = configFile(a)
         switch a {
-        case .claudeCode, .cursor:
+        case .claudeCode, .cursor, .claudeDesktop:
             guard let d = try? Data(contentsOf: file),
                   let obj = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
                   let servers = obj["mcpServers"] as? [String: Any],
@@ -161,13 +167,13 @@ enum AgentConnect {
                 try text.write(to: file, atomically: true, encoding: .utf8)
                 return ""
             }
-        case .cursor:
+        case .cursor, .claudeDesktop:
             let entry = "\"\(serverName)\": { \"command\": \"\(server)\", \"args\": [] }"
             let summary: String
             if connect {
                 summary = [L("会在 \(file.path) 的 mcpServers 里加上：", "Adds to mcpServers in \(file.path):"), "", entry, "",
                            L("文件会重新排版，其他条目保持不变。", "The file is re-formatted; other entries stay as they are."),
-                           replacing ?? "", backupNote].filter { !$0.isEmpty }.joined(separator: "\n")
+                           replacing ?? "", backupNote, a == .claudeDesktop ? restartDesktop : ""].filter { !$0.isEmpty }.joined(separator: "\n")
             } else {
                 summary = [L("会从 \(file.path) 的 mcpServers 删除 \"\(serverName)\"。", "Removes \"\(serverName)\" from mcpServers in \(file.path)."),
                            backupNote].joined(separator: "\n")
@@ -191,6 +197,10 @@ enum AgentConnect {
             }
         }
     }
+
+    /// The desktop app reads its config only at start.
+    static let restartDesktop = L("改完要完全退出 Claude 桌面版（⌘Q）再打开，才会生效。",
+                                  "Quit the Claude desktop app completely (⌘Q) and open it again to pick this up.")
 
     // MARK: helpers
 
