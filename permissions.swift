@@ -29,8 +29,8 @@ enum Permissions {
     }
 
     static var accessExplanation: String {
-        L("只用来看预览、Word 里打开的是哪个文件。不会替你点鼠标或打字。\n\n接下来 macOS 会说“控制这台电脑”，这是系统对这个权限的统一说法。",
-          "Only used to see which file is open in Preview or Word. It never clicks or types for you.\n\nmacOS will next say \"control this computer\": its standard wording for this permission.")
+        L("只读出打开的是哪个文件，不会点鼠标或打字。\n系统弹窗会写“控制这台电脑”，这是统一说法。",
+          "Only reads which file is open; never clicks or types.\nmacOS will say \"control this computer\": its standard wording.")
     }
 
     static func accessAlert() -> NSAlert {
@@ -115,7 +115,7 @@ final class PermissionsWindow: NSObject, NSWindowDelegate {
 
     private func refresh(screen: Bool = Permissions.screenGranted, access: Bool = Permissions.accessGranted) {
         guard panel != nil else { return }
-        set(screenState, screenButton, on: screen, offText: L("还没开启", "Not on yet"), offColor: .systemOrange)
+        set(screenState, screenButton, on: screen, offText: L("未开启", "Off"), offColor: .systemOrange)
         set(accessState, accessButton, on: access, offText: L("未开启", "Off"))
     }
 
@@ -184,11 +184,10 @@ final class PermissionsWindow: NSObject, NSWindowDelegate {
                 detail: L("记下网页的网址。", "Keeps the web page's address."),
                 state: nil, button: nil),
         ]
-        let foot = label(L("菜单“权限…”可再打开", "Open again: menu › Permissions…"), size: 11, color: .tertiaryLabelColor)
         let ok = NSButton(title: L("好了", "Done"), target: self, action: #selector(close))
         ok.bezelStyle = .rounded
         ok.keyEquivalent = "\r"
-        let bottom = NSStackView(views: [foot, NSView(), ok])
+        let bottom = NSStackView(views: [NSView(), ok])
         bottom.orientation = .horizontal
         bottom.widthAnchor.constraint(equalToConstant: Self.width - 40).isActive = true
 
