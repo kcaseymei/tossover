@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var phoneLastTry = Date.distantPast
     let dot = FloatingDot()
     var forceNewTray = false          // the next capture starts a new tray
-    var handedOff = false             // the current tray was copied (Hand to AI, copy for chat, copy path): the next capture starts a new tray (Casey, 2026-12-15)
+    var handedOff = false             // the whole tray was copied out (Copy for web chat): the next capture starts a new tray (Casey, 2026-12-15)
     var clipboardHeld = false         // the user copied one capture's text from the card: leave it until the next capture
     var recentItem: NSMenuItem!
     var openItem: NSMenuItem!
@@ -197,9 +197,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         handOff()
         check(first.wasSent && clip().contains(first.file.path), "Hand to AI: line copied, tray marked sent")
         var other = CaptureSource(); other.app = "Preview"; other.windowTitle = "Paper.pdf"
-        addToTray(text: "After the hand-off.", image: URL(fileURLWithPath: "/nonexistent.png"), source: other)
-        check(tray !== first && first.meta.count == 1, "the capture after Hand to AI starts a new tray")
-        reopen(TrayStore.info(first.dir)!)   // Recent trays › add to this tray again
         addToTray(text: "From another window.", image: URL(fileURLWithPath: "/nonexistent.png"), source: other)
         check(tray === first && first.meta.count == 2 && first.meta.sentCount == 1, "capture from another window joins the same tray; item 1 counts as sent")
         check(clip() == TrayStore.handoffLine(first.file, sent: 1, count: 2), "hand-off line names item 2 as new")
@@ -214,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.addToTray(text: "Second piece.", image: URL(fileURLWithPath: "/nonexistent.png"), source: other)
             check(self.tray === second && clip().contains(second.file.path), "next capture: new tray's line")
             let recent = self.recentTraysMenu().items
-            check(recent.count == 3 && recent[0].title.contains(L("当前", "current")) && recent[1].submenu?.items.count == 2, "recent trays: 3, current first, each with copy and add-again")
+            check(recent.count == 2 && recent[0].title.contains(L("当前", "current")) && recent[1].submenu?.items.count == 2, "recent trays: 2, current first, each with copy and add-again")
             self.copyHandOff(TrayStore.info(first.dir)!)
             check(clip() == TrayStore.handoffLine(first.file, sent: 1, count: 2) && self.tray === second, "recent tray: copy hand-off, current tray unchanged")
             self.card.close(returnFocus: false)
@@ -346,7 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             \(key(k1))  框选一块屏幕 → 文字、截图和来源放进这一盘，旁边的小条可以写批注（打字或语音输入，回车保存）。从几个窗口截的都进同一盘，剪贴板里一直放着整盘的交接那一行，粘贴给 Claude Code 等 agent 即可。
             \(key(k2))  框选一块屏幕 → 只把文字复制到剪贴板。
             \(key(kN))  新开一盘再框选；上一盘的交接那一行会放进剪贴板，可以贴给 AI。
-            “交给 AI”复制整盘的交接，下次截取自动开新盘。两小时没有截取，也会开新盘。以前的盘在菜单“最近的盘”里，可以接着放。
+            “交给 AI”复制整盘的交接，之后截的还放这一盘。用“复制给网页版 AI”把整盘复制出去后，下次截取自动开新盘；两小时没有截取也会开新盘。以前的盘在菜单“最近的盘”里，可以接着放。
             快捷键可以在菜单的“设置…”里改。
 
             需要的权限：
@@ -359,7 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             \(key(k1))  Box part of the screen → its text, a screenshot and the source go into this tray; the strip beside it takes a note (typed or dictated, Return saves it). Captures from several windows land in the same tray, and the clipboard always holds the whole tray's hand-off line to paste into Claude Code or another agent.
             \(key(k2))  Box part of the screen → only copy the text.
             \(key(kN))  Start a new tray, then box; the previous tray's hand-off line goes on the clipboard, ready to paste to your AI.
-            Hand to AI copies the whole tray's hand-off; the next capture starts a new tray. So does a capture after 2 hours without one. Earlier trays are under Recent trays in the menu, where you can add to them again.
+            Hand to AI copies the whole tray's hand-off; later captures still join the tray. After Copy for web chat copies the whole tray out, the next capture starts a new tray, as does a capture after 2 hours without one. Earlier trays are under Recent trays in the menu, where you can add to them again.
             Change the shortcuts in the menu under Settings….
 
             Permissions:
@@ -429,13 +426,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// 交给 AI (strip, floating button, menu bar): the whole tray's hand-off line goes on the clipboard.
-    /// The next capture starts a new tray (Casey, 2026-12-15; was: the tray stays open).
+    /// The tray stays open; later captures join it (the clipboard holds this line after every capture anyway).
     @objc func handOff() {
         guard let tray, !forceNewTray, tray.meta.count > 0 else { flash(L("这一盘还是空的", "This tray is empty")); return }
         updateClipboard(force: true)
         markHandedOff()
-        handedOff = true
-        flash(L("已复制，粘贴给 AI；下次截取开新盘", "Copied: paste it to your AI. The next capture starts a new tray"))
+        flash(L("已复制，粘贴给 AI；之后截的还放这一盘", "Copied: paste it to your AI. Later captures still go in this tray"))
     }
 
     /// The hand-off line of a tray that is not the current one (recent trays menu).
@@ -463,7 +459,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let tray else { return }
         setClipboard(TrayStore.handoffLine(tray.file, sent: tray.meta.sentCount ?? 0, count: tray.meta.count))
         markHandedOff()
-        if !forceNewTray { handedOff = true }
         trayWindow.flash(L("已复制路径", "path copied"))
     }
 
@@ -584,7 +579,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pickUpPhone()
         // Name the current tray, so it is clear which one captures go into.
         if let t = tray, !forceNewTray {
-            let startsNew = handedOff ? L("（已交给 AI，下次截取开新盘）", " (handed to AI; the next capture starts a new one)")
+            let startsNew = handedOff ? L("（已复制出去，下次截取开新盘）", " (copied out; the next capture starts a new one)")
                 : t.isStale() ? L("（两小时没截取，下次开新盘）", " (idle for 2 hours; the next capture starts a new one)") : ""
             openItem.title = L("打开收集盘：\(Self.short(t.meta.title)) · \(t.meta.count) 段", "Open tray: \(Self.short(t.meta.title)) · \(t.meta.count) items") + startsNew
         } else {
