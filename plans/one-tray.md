@@ -75,5 +75,11 @@ Casey's resume captures in Preview had no file or page line: TossOver's Accessib
 - When the app is Preview and the window title is a .pdf file name, Spotlight (`mdfind -name`) looks for files with exactly that name, leaving out the Trash and paths that no longer exist. Exactly one: that path gives the File and page lines. None or several: no lines, as before. It gives up after 1.5 s.
 - Accessibility, when granted, is asked first and always wins.
 - Checked on her files: "…Resume_Stryker_Data Analyst.pdf" resolves to ~/Downloads (0.16 s). "…Mei_Stryker_Data Analyst.pdf" exists twice, so it gets no line.
-- Open: how the app asks for permissions (a first-launch checklist with our own wording before macOS's "control this computer" dialog, and/or a one-time hint on the first PDF capture). Waiting for Casey.
+
+## How the app asks for permissions (Casey, 2026-12-15: checklist and hint)
+
+- First launch (or Screen Recording still off): a "Permissions TossOver uses" window. Each row says what the permission is for, whether it is required, and whether it is on. Screen Recording is required and turns orange when off. Accessibility is optional. Automation has no button, since macOS asks once per browser. The menu item "Permissions…" opens it again and replaces "Allow reading local file paths…".
+- Before macOS's own Accessibility dialog, our explanation comes first: it is used for one thing, never clicks or types, and macOS calls it "control this computer" for every app. Only "Continue" opens the system prompt.
+- A one-time hint on the card: a capture from a document app (Preview, Word, Pages, Acrobat, or a .pdf/.doc/.docx/.pages title) that got no file path, with Accessibility off. Answering it or closing the card ends it for good.
+- Pictures: pages/permissions-2026-12-15/. Looks are Casey's call.
 

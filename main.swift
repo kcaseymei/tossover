@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var lastBox: NSRect?              // the boxed area of the capture being added
     let shortcutsWindow = ShortcutsWindow()
     lazy var settingsWindow = SettingsWindow(shortcuts: shortcutsWindow)
+    let permissionsWindow = PermissionsWindow()
     var cleanupTimer: Timer?
     let connectWindow = ConnectWindow()
     // Phone capture (phone.swift, phonewindow.swift) is only in builds made with PHONE=1 (build.sh):
@@ -117,7 +118,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             phoneTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.pickUpPhone() }
         }
         if !demo || ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "dot" { dot.update() }
-        if !demo && !CGPreflightScreenCaptureAccess() { DispatchQueue.main.async { self.showGuide() } }
+        // First launch, or Screen Recording still off: the permissions checklist (permissions.swift).
+        if !demo && (!Permissions.checklistShown || !CGPreflightScreenCaptureAccess()) {
+            DispatchQueue.main.async { self.permissionsWindow.show() }
+        }
+        card.onAskAccess = { Permissions.askAccess() }
         if demo {
             let savedClipboard = NSPasteboard.general.string(forType: .string)   // the demos below put it back
             var s = CaptureSource()
@@ -139,6 +144,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 phoneTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.phoneLastTry = .distantPast; self?.pickUpPhone() }
             }
             #endif
+            if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "permissions" {   // pictures of the checklist and the card hint
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    let dir = ProcessInfo.processInfo.environment["TOSSOVER_SHOTS"] ?? NSTemporaryDirectory()
+                    func save(_ rep: NSBitmapImageRep?, _ name: String) {
+                        guard let d = rep?.representation(using: .png, properties: [:]) else { return }
+                        try? d.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
+                    }
+                    save(self.permissionsWindow.snapshot(screen: false, access: false), "checklist-first.png")
+                    save(self.permissionsWindow.snapshot(screen: true, access: false), "checklist-screen-on.png")
+                    if let t = self.tray { self.card.showAccessHint(t.meta.count, in: t) }
+                    save(self.card.snapshot(), "card-hint.png")
+                    exit(0)
+                }
+            }
             if ProcessInfo.processInfo.environment["TOSSOVER_DEMO"] == "connect" {   // look at the connect window
                 card.close(returnFocus: false)
                 connectWindow.show()
@@ -226,7 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Clipboard, floating button, shortcuts, old-tray cleanup, start at login and language live in Settings.
         menu.addItem(withTitle: L("设置…", "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: L("使用说明和权限…", "How to use and permissions…"), action: #selector(showGuide), keyEquivalent: "")
-        menu.addItem(withTitle: L("允许读取本地文件路径…", "Allow reading local file paths…"), action: #selector(askAccessibility), keyEquivalent: "")
+        menu.addItem(withTitle: L("权限…", "Permissions…"), action: #selector(showPermissions), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L("退出 TossOver", "Quit TossOver"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) { item.target = self }
@@ -239,6 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         UserDefaults.standard.set(key, forKey: "language")
         card.reset()
         settingsWindow.reset()
+        permissionsWindow.reset()
         connectWindow.reset()
         #if PHONE
         phoneWindow.reset()
@@ -328,7 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             需要的权限：
             • 屏幕录制（必须）：用来截取你框选的区域。\(granted ? "已允许。" : "还没允许：点下面的按钮，在系统设置里打开 TossOver，然后重新启动它。")
             • 自动化（第一次在浏览器里截取时询问）：读取当前网页的网址。
-            • 辅助功能（可选，菜单里开启）：读取 PDF、Word 等文档的文件路径。
+            • 辅助功能（可选，菜单“权限…”里开启）：读取 PDF、Word 等文档的文件路径。
 
             文字识别在本机完成，内容只保存在 ~/TossOver/trays。
             """, """
@@ -341,7 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Permissions:
             • Screen Recording (required): to capture the area you box. \(granted ? "Granted." : "Not granted yet: use the button below, turn TossOver on in System Settings, then start it again.")
             • Automation (asked the first time you capture in a browser): to read the page URL.
-            • Accessibility (optional, from the menu): to read the file path of PDFs, Word documents and others.
+            • Accessibility (optional, from the menu: Permissions…): to read the file path of PDFs, Word documents and others.
 
             Text recognition runs on this Mac; everything stays in ~/TossOver/trays.
             """)
@@ -579,10 +599,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func grabToNewTray() { captureToTray(newTray: true) }
 
-    @objc func askAccessibility() {
-        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if AXIsProcessTrustedWithOptions(opts) { flash(L("已允许", "Allowed")) }
-    }
+    @objc func showPermissions() { permissionsWindow.show() }
 
     /// Like grab(), but the capture goes into the tray with its screenshot and source.
     @objc func grabToBasket() { captureToTray(newTray: false) }
@@ -633,6 +650,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                 let d = SourceFinder.details(win, text: text)
                                 t.modify(n) { $0.url = d.url; $0.jumpLink = d.jumpLink; $0.filePath = d.filePath }
                                 self.trayWindow.reload()
+                                if Permissions.shouldHint(app: win.owner, windowTitle: win.title, filePath: d.filePath ?? d.url,
+                                                          trusted: Permissions.accessGranted, done: Permissions.hintDone) {
+                                    self.card.showAccessHint(n, in: t)
+                                }
                                 // A local PDF: find the page in its text layer, off the main thread (pdfpage.swift).
                                 if let pdf = SourceFinder.pdfPath(d) {
                                     PDFPageFinder.queue.async {

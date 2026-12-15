@@ -559,5 +559,15 @@ check(SourceFinder.pdfByName(app: "Preview", windowTitle: "scan.png", search: { 
       && SourceFinder.pdfByName(app: "Microsoft Word", windowTitle: title, search: { _ in [resume] }) == nil, "only PDFs in Preview")
 try? FileManager.default.removeItem(at: pdfDir)
 
+// Card hint for Accessibility (Casey, 2026-12-15)
+check(Permissions.shouldHint(app: "Preview", windowTitle: "a.pdf", filePath: nil, trusted: false, done: false), "PDF in Preview, no path, off: hint")
+check(!Permissions.shouldHint(app: "Preview", windowTitle: "a.pdf", filePath: "/x/a.pdf", trusted: false, done: false), "path found by name: no hint")
+check(!Permissions.shouldHint(app: "Preview", windowTitle: "a.pdf", filePath: nil, trusted: true, done: false), "permission on: no hint")
+check(!Permissions.shouldHint(app: "Preview", windowTitle: "a.pdf", filePath: nil, trusted: false, done: true), "shown before: no hint")
+check(Permissions.shouldHint(app: "Microsoft Word", windowTitle: "Report", filePath: nil, trusted: false, done: false)
+      && Permissions.shouldHint(app: "Some Viewer", windowTitle: "notes.docx", filePath: nil, trusted: false, done: false), "Word, or a document file name")
+check(!Permissions.shouldHint(app: "Claude", windowTitle: "Claude", filePath: nil, trusted: false, done: false), "a chat window: no hint")
+check(Permissions.accessExplanation.contains("控制这台电脑"), "explanation names macOS's own wording")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

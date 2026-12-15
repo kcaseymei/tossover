@@ -69,6 +69,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     var onCopyText: ((String) -> Void)?   // 复制 / Copy: the text of this capture only
     var onHandOff: (() -> Void)?          // 交给 AI / Hand to AI: the hand-off line goes on the clipboard
     var onCopyForChat: (() -> Void)?      // ▾ 复制给网页版 AI: text + screenshots for a web chat
+    var onAskAccess: (() -> Void)?        // the one-time hint's "Turn on…" (permissions.swift)
 
     private var panel: CardPanel?
     private var tray: Tray?
@@ -77,6 +78,8 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     private var timer: Timer?
     private var deadline = Date()
     private var pinned = false    // the text editor is open: stay until dismissed
+    private var hintRow: NSStackView!
+    private var hintShown = false
     private var micBusyAtShow = false   // a microphone was already in use (a call, an always-on tool): ignore it
 
     private var header: NSTextField!
@@ -114,6 +117,8 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         setFirstLine()
         editorScroll.isHidden = true
         note.stringValue = ""
+        hintRow.isHidden = true
+        hintShown = false
         pinned = false
         micBusyAtShow = Mic.inUse()
         copyButton.title = Self.copyTitle
@@ -208,6 +213,38 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         deadline = max(deadline, Date().addingTimeInterval(Self.idle))
     }
 
+    /// Once ever: this capture's PDF got no file line because Accessibility is off (permissions.swift).
+    func showAccessHint(_ n: Int, in tray: Tray) {
+        guard n == self.n, tray === self.tray, let p = panel, p.isVisible, hintRow.isHidden else { return }
+        hintRow.isHidden = false
+        hintShown = true
+        layout()
+        deadline = max(deadline, Date().addingTimeInterval(Self.idle))
+    }
+
+    @objc private func hintOpen() {
+        Permissions.hintDone = true
+        hintRow.isHidden = true
+        layout()
+        close(returnFocus: false)
+        onAskAccess?()
+    }
+
+    @objc private func hintDismiss() {
+        Permissions.hintDone = true
+        hintRow.isHidden = true
+        layout()
+    }
+
+    /// For visual checks: the card as it is on screen now.
+    func snapshot() -> NSBitmapImageRep? {
+        guard let v = panel?.contentView else { return nil }
+        v.layoutSubtreeIfNeeded()
+        guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return nil }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        return rep
+    }
+
     /// Development: presses ⌘<key> on the card the way Handy's paste arrives.
     func pressCommand(_ key: String, keyCode: UInt16) -> Bool {
         guard let p = panel, let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
@@ -218,6 +255,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     func close(returnFocus: Bool) {
         guard let p = panel, p.isVisible else { return }
+        if hintShown { Permissions.hintDone = true }   // seen once: never again
         timer?.invalidate(); timer = nil
         commit()
         let hadKeyboard = p.isKeyWindow
@@ -395,7 +433,22 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         actions.orientation = .horizontal
         actions.spacing = 4
 
-        stack = NSStackView(views: [top, firstLine, editorScroll, note, actions])
+        let hintText = NSTextField(wrappingLabelWithString: L("开启辅助功能后，能记下 PDF 的文件名和页码。", "Turn on Accessibility to keep the PDF's file name and page."))
+        hintText.font = .systemFont(ofSize: 11)
+        hintText.textColor = .secondaryLabelColor
+        hintText.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let hintOn = NSButton(title: L("开启…", "Turn on…"), target: self, action: #selector(hintOpen))
+        hintOn.bezelStyle = .inline
+        hintOn.controlSize = .small
+        let hintNo = NSButton(title: L("不用了", "No thanks"), target: self, action: #selector(hintDismiss))
+        hintNo.bezelStyle = .inline
+        hintNo.controlSize = .small
+        hintRow = NSStackView(views: [hintText, NSView(), hintOn, hintNo])
+        hintRow.orientation = .horizontal
+        hintRow.spacing = 4
+        hintRow.isHidden = true
+
+        stack = NSStackView(views: [top, firstLine, editorScroll, note, actions, hintRow])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
@@ -408,7 +461,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
             stack.topAnchor.constraint(equalTo: bg.topAnchor),
             stack.widthAnchor.constraint(equalToConstant: Self.width),
         ])
-        for v in [top, firstLine!, editorScroll!, note!, actions] as [NSView] {
+        for v in [top, firstLine!, editorScroll!, note!, actions, hintRow!] as [NSView] {
             v.widthAnchor.constraint(equalToConstant: Self.width - 24).isActive = true
         }
         p.contentView = bg
