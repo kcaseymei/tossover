@@ -183,6 +183,9 @@ final class PermissionsWindow: NSObject, NSWindowDelegate {
             row(title: L("自动化", "Automation"), tag: L("用到时系统会问", "asked when needed"),
                 detail: L("记下网页的网址。", "Keeps the web page's address."),
                 state: nil, button: nil),
+            row(title: L("文件和文件夹", "Files and Folders"), tag: L("用到时系统会问", "asked when needed"),
+                detail: L("读 PDF 找页码（如“下载”里的文件）。", "Reads a PDF to find the page (e.g. in Downloads)."),
+                state: nil, button: nil),
         ]
         let ok = NSButton(title: L("好了", "Done"), target: self, action: #selector(close))
         ok.bezelStyle = .rounded

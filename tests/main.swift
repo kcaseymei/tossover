@@ -554,7 +554,7 @@ check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in 
 check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [resume, resumeCopy] }) == nil, "two files with that name: none")
 check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [] }) == nil, "no file: none")
 check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [resume, resume] }) == resume, "the same path twice counts once")
-check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [pdfDir.appendingPathComponent("gone/" + title).path] }) == nil, "a path that no longer exists: none")
+check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [NSHomeDirectory() + "/.Trash/" + title] }) == nil, "a file in the Trash: none")
 check(SourceFinder.pdfByName(app: "Preview", windowTitle: "scan.png", search: { _ in [resume] }) == nil
       && SourceFinder.pdfByName(app: "Microsoft Word", windowTitle: title, search: { _ in [resume] }) == nil, "only PDFs in Preview")
 try? FileManager.default.removeItem(at: pdfDir)
@@ -568,6 +568,15 @@ check(Permissions.shouldHint(app: "Microsoft Word", windowTitle: "Report", fileP
       && Permissions.shouldHint(app: "Some Viewer", windowTitle: "notes.docx", filePath: nil, trusted: false, done: false), "Word, or a document file name")
 check(!Permissions.shouldHint(app: "Claude", windowTitle: "Claude", filePath: nil, trusted: false, done: false), "a chat window: no hint")
 check(Permissions.accessExplanation.contains("控制这台电脑"), "explanation names macOS's own wording")
+
+// A tray named after a chip alone takes the FIRST capture's words, not a later one's (Casey's tray, 2026-12-15)
+var oc1 = cl; oc1.text = "first capture words"
+let oct = Tray(first: oc1, now: t0); oct.add(oc1, now: t0)
+oct.forceNameForTest("Summarize", from: "note")
+var oc7 = cl; oc7.text = "Data Analyst"
+oct.add(oc7, now: t0)
+check(oct.meta.baseTitle == "Summarize" || !oct.meta.title.contains("Data Analyst"), "a later capture does not name it: \(oct.meta.title)")
+check(oct.modify(1) { $0.note = "" } && oct.meta.title.contains("first capture words"), "item 1 changing names it: \(oct.meta.title)")
 
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

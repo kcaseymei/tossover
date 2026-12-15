@@ -168,7 +168,9 @@ enum SourceFinder {
         guard app == "Preview", name.lowercased().hasSuffix(".pdf"), !name.contains("/") else { return nil }
         let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash").path + "/"
         let hits = Set(search(name).filter {
-            ($0 as NSString).lastPathComponent == name && !$0.hasPrefix(trash) && FileManager.default.fileExists(atPath: $0)
+            // No check on the file itself: in Downloads, Desktop or Documents that would make macOS ask for
+            // folder access, and this runs on the main thread. Spotlight lists only files that exist.
+            ($0 as NSString).lastPathComponent == name && !$0.hasPrefix(trash)
         })
         return hits.count == 1 ? hits.first : nil
     }

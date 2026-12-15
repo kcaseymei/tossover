@@ -510,13 +510,14 @@ final class Tray {
     private func betterName(from c: Capture) -> Bool {
         guard !meta.titleEdited, var from = meta.nameFrom else { return false }
         if TrayStore.pendingTexts.contains(meta.baseTitle) { from = "app" }   // named after the placeholder (before this fix)
-        if from == "note", TrayStore.namingNote(meta.baseTitle).isEmpty { from = "app" }   // named after a chip alone (before this fix)
+        var firstOnly = false   // a tray named after a chip alone (before this fix) takes the first capture's words
+        if from == "note", TrayStore.namingNote(meta.baseTitle).isEmpty { from = "app"; firstOnly = true }
         guard from != "note" else { return false }
         let note = TrayStore.words(TrayStore.namingNote(c.note)), words = TrayStore.words(c.text)
         let chip = c.n <= 1 ? TrayStore.chipName(c) : ""   // only the first capture's chip names the tray
         if !note.isEmpty { meta.baseTitle = note; meta.nameFrom = "note" }
         else if !chip.isEmpty, from != "chip" || chip != meta.baseTitle { meta.baseTitle = chip; meta.nameFrom = "chip" }
-        else if from == "app", !words.isEmpty { meta.baseTitle = words; meta.nameFrom = "text" }
+        else if from == "app", !words.isEmpty, !firstOnly || c.n <= 1 { meta.baseTitle = words; meta.nameFrom = "text" }
         else { return false }
         meta.title = TrayStore.autoTitle(meta)
         return true
