@@ -542,5 +542,22 @@ check(Formatter.cleanup("温度 25°C以上") == "温度 25°C以上" && Formatt
 check(Formatter.cleanup("型号 A8Q 发布") == "型号 A8Q 发布" && Formatter.cleanup("press 8Q now") == "press 8Q now", "not inside a word, not in English")
 check(Formatter.cleanup("然后 36Q 退出 Claude；38Z 撤销") == "然后 ⌘Q 退出 Claude；⌘Z 撤销", "36Q / 38Z before Chinese → ⌘")
 
+// PDF path by name when Accessibility is off (Casey, 2026-12-15)
+let pdfDir = FileManager.default.temporaryDirectory.appendingPathComponent("tossover-pdfname-\(UUID().uuidString)")
+try? FileManager.default.createDirectory(at: pdfDir.appendingPathComponent("b"), withIntermediateDirectories: true)
+let resume = pdfDir.appendingPathComponent("Yuxuan(Casey) Mei_Resume.pdf").path
+let resumeCopy = pdfDir.appendingPathComponent("b/Yuxuan(Casey) Mei_Resume.pdf").path
+let other = pdfDir.appendingPathComponent("My Yuxuan(Casey) Mei_Resume.pdf").path
+for f in [resume, resumeCopy, other] { FileManager.default.createFile(atPath: f, contents: Data()) }
+let title = "Yuxuan(Casey) Mei_Resume.pdf"
+check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [resume, other] }) == resume, "one exact name: that path (a longer name is ignored)")
+check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [resume, resumeCopy] }) == nil, "two files with that name: none")
+check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [] }) == nil, "no file: none")
+check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [resume, resume] }) == resume, "the same path twice counts once")
+check(SourceFinder.pdfByName(app: "Preview", windowTitle: title, search: { _ in [pdfDir.appendingPathComponent("gone/" + title).path] }) == nil, "a path that no longer exists: none")
+check(SourceFinder.pdfByName(app: "Preview", windowTitle: "scan.png", search: { _ in [resume] }) == nil
+      && SourceFinder.pdfByName(app: "Microsoft Word", windowTitle: title, search: { _ in [resume] }) == nil, "only PDFs in Preview")
+try? FileManager.default.removeItem(at: pdfDir)
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

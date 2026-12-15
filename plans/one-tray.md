@@ -68,3 +68,12 @@ Later experiments (2026-12-14):
 Built:
 - `chatcopy.swift`: clean text without screenshot paths ("（截图：附图 k）"), only the new items' screenshots after a hand-off, and the pasteboard as a text item plus one PNG item per screenshot.
 - Connect: the Claude desktop app is a fourth agent. It writes `mcpServers.tossover` in `~/Library/Application Support/Claude/claude_desktop_config.json`, keeps the other settings, and makes a backup first; the app must be quit (⌘Q) and reopened.
+
+## PDF file path without Accessibility (Casey, 2026-12-15)
+
+Casey's resume captures in Preview had no file or page line: TossOver's Accessibility permission was off, so it could not read Preview's document path. She turns it on herself, and the app also gets a fallback without the permission:
+- When the app is Preview and the window title is a .pdf file name, Spotlight (`mdfind -name`) looks for files with exactly that name, leaving out the Trash and paths that no longer exist. Exactly one: that path gives the File and page lines. None or several: no lines, as before. It gives up after 1.5 s.
+- Accessibility, when granted, is asked first and always wins.
+- Checked on her files: "…Resume_Stryker_Data Analyst.pdf" resolves to ~/Downloads (0.16 s). "…Mei_Stryker_Data Analyst.pdf" exists twice, so it gets no line.
+- Open: how the app asks for permissions (a first-launch checklist with our own wording before macOS's "control this computer" dialog, and/or a one-time hint on the first PDF capture). Waiting for Casey.
+
