@@ -47,6 +47,7 @@ struct TrayMeta: Codable {
     var sources: [String] = [] // distinct source keys (URL, file path, or app + window title)
     var lastSource: String?    // source key of the latest capture
     var sentCount: Int?        // items 1…sentCount were handed off before; later ones are new
+    var nameFrom: String?      // window title said nothing useful: "app" (app + time), "text" (OCR words) or "note"; nil = window title
 }
 
 struct TrayInfo {
@@ -90,12 +91,33 @@ enum TrayStore {
         return s.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
     }
 
-    /// First source's title; without one, app name + time.
-    static func baseTitle(_ c: Capture, at d: Date) -> String {
-        let t = cleanTitle(c.windowTitle)
-        if !t.isEmpty { return t }
-        return "\(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app) \(fmt("HH:mm", d))"
+    /// A window title that says nothing about the content: empty, just the app's name ("Claude"),
+    /// or an image file name with its size ("HYTu01NWoAAiA8Z (2700×2183)" in Preview).
+    static func isWeakTitle(_ title: String, app: String) -> Bool {
+        let t = cleanTitle(title)
+        if t.isEmpty || t.caseInsensitiveCompare(app) == .orderedSame { return true }
+        if t.range(of: "\\(\\d+\\s*[×xX]\\s*\\d+\\)$", options: .regularExpression) != nil { return true }
+        return t.range(of: "\\.(png|jpe?g|gif|heic|webp|tiff?|bmp)$", options: [.regularExpression, .caseInsensitive]) != nil
     }
+
+    /// The first few words of a note or recognized text: about 6 words, at most 30 characters.
+    static func words(_ s: String) -> String {
+        let line = s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+        var t = line.split(separator: " ", omittingEmptySubsequences: true).prefix(6).joined(separator: " ")
+        if t.count > 30 { t = String(t.prefix(30)).trimmingCharacters(in: .whitespaces) + "…" }
+        return t
+    }
+
+    /// The tray's name and where it came from: the window title when it says something;
+    /// otherwise the note, then the first words of the recognized text, then app name + time.
+    static func name(_ c: Capture, at d: Date) -> (title: String, from: String?) {
+        if !isWeakTitle(c.windowTitle, app: c.app) { return (cleanTitle(c.windowTitle), nil) }
+        let n = words(c.note); if !n.isEmpty { return (n, "note") }
+        let w = words(c.text); if !w.isEmpty { return (w, "text") }
+        return ("\(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app) \(fmt("HH:mm", d))", "app")
+    }
+
+    static func baseTitle(_ c: Capture, at d: Date) -> String { name(c, at: d).title }
 
     /// App + window title: known the moment a capture is made (URL and file path arrive later).
     static func sourceKey(_ c: Capture) -> String { c.app + "|" + cleanTitle(c.windowTitle) }
@@ -376,7 +398,7 @@ final class Tray {
     init(first c: Capture, now: Date = Date()) {
         var m = TrayMeta()
         m.created = now; m.lastCapture = now
-        m.baseTitle = TrayStore.baseTitle(c, at: now)
+        (m.baseTitle, m.nameFrom) = TrayStore.name(c, at: now)
         m.title = TrayStore.autoTitle(m)
         meta = m
         dir = TrayStore.freeFolder(for: m.title)
@@ -411,6 +433,7 @@ final class Tray {
         let key = TrayStore.sourceKey(c)
         if !meta.sources.contains(key) { meta.sources.append(key) }
         meta.lastSource = key
+        betterName(from: c)
         if !meta.titleEdited { meta.title = TrayStore.autoTitle(meta) }
         let block = TrayStore.render(c)
         rendered[c.n] = block
@@ -424,14 +447,34 @@ final class Tray {
     /// false when the block is no longer there as written (edited by hand in the tray window).
     @discardableResult
     func modify(_ n: Int, _ change: (inout Capture) -> Void) -> Bool {
-        guard var c = captures[n], let old = rendered[n], let r = text.range(of: old, options: .backwards) else { return false }
+        guard var c = captures[n] else { return false }
         change(&c)
-        let block = TrayStore.render(c)
         captures[n] = c
-        guard block != old else { return true }
+        let renamed = betterName(from: c)
+        if renamed { text = TrayStore.setHeading(text, meta.title) }
+        guard let old = rendered[n], let r = text.range(of: old, options: .backwards) else {
+            if renamed { save() }
+            return false
+        }
+        let block = TrayStore.render(c)
+        guard block != old else { if renamed { save() }; return true }
         text.replaceSubrange(r, with: block)
         rendered[n] = block
         save()
+        return true
+    }
+
+    /// A tray named after its app + time (or after recognized words) takes a better name when one arrives:
+    /// recognized text beats app + time, a note beats both. A name the user typed is never touched.
+    /// Only the name and heading change; the folder keeps its first name (screenshots are being written there).
+    @discardableResult
+    private func betterName(from c: Capture) -> Bool {
+        guard !meta.titleEdited, let from = meta.nameFrom, from != "note" else { return false }
+        let note = TrayStore.words(c.note), words = TrayStore.words(c.text)
+        if !note.isEmpty { meta.baseTitle = note; meta.nameFrom = "note" }
+        else if from == "app", !words.isEmpty { meta.baseTitle = words; meta.nameFrom = "text" }
+        else { return false }
+        meta.title = TrayStore.autoTitle(meta)
         return true
     }
 

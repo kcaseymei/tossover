@@ -403,5 +403,42 @@ check(TrayStore.render(lc).contains("\n文件：/Users/x/报告.pdf 第 15 页\n
 check(TrayStore.pdfLink(in: "文件：/Users/x/报告.pdf 第 15 页（书上印的第 1 页）") == PDFLink(path: "/Users/x/报告.pdf", page: 15, label: "1"), "link from a line with both numbers (zh)")
 check(TrayStore.pdfLink(in: "File: /Users/x/My Book.pdf, page 2 (printed page ii)") == PDFLink(path: "/Users/x/My Book.pdf", page: 2, label: "ii"), "link from a line with both numbers (en)")
 
+// Better tray names when the window title says nothing (Casey, 2026-12-14)
+check(TrayStore.isWeakTitle("Claude", app: "Claude"), "title = app name is weak")
+check(TrayStore.isWeakTitle("", app: "Claude"), "empty title is weak")
+check(TrayStore.isWeakTitle("HYTu01NWoAAiA8Z (2700×2183)", app: "Preview") && TrayStore.isWeakTitle("scan.PNG", app: "Preview"), "image file name is weak")
+check(!TrayStore.isWeakTitle("Q3 report.pdf", app: "Preview") && !TrayStore.isWeakTitle("Claude prompts guide", app: "Google Chrome"), "real titles are kept")
+check(TrayStore.words("  \nthe quick brown fox jumps over the lazy dog") == "the quick brown fox jumps over", "six words")
+check(TrayStore.words("这是一段很长很长的中文识别结果没有空格所以按字数截断到三十个字为止后面的不要") == "这是一段很长很长的中文识别结果没有空格所以按字数截断到三十个…", "30 chars")
+var cl = Capture(); cl.app = "Claude"; cl.windowTitle = "Claude"
+// 1. title = app name, a note already there: named from the note
+var cn = cl; cn.note = "部署步骤要记下来"; cn.text = "Some answer text"
+let nt = Tray(first: cn, now: t0); nt.add(cn, now: t0)
+check(nt.meta.title == "\(day) · 部署步骤要记下来" && nt.meta.nameFrom == "note", "named from the note: \(nt.meta.title)")
+// 2. image file title, no note: first words of the recognized text
+var ci = Capture(); ci.app = "Preview"; ci.windowTitle = "HYTu01NWoAAiA8Z (2700×2183)"; ci.text = "Attention is all you need. We propose a new"
+let it = Tray(first: ci, now: t0); it.add(ci, now: t0)
+check(it.meta.title == "\(day) · Attention is all you need. We" && it.meta.nameFrom == "text", "named from the recognized text: \(it.meta.title)")
+// 3. empty title, nothing yet: app + time; recognized text then the note upgrade it
+var ce2 = Capture(); ce2.app = "Claude"
+let at = Tray(first: ce2, now: t0); at.add(ce2, now: t0)
+check(at.meta.title == "\(day) · Claude \(TrayStore.fmt("HH:mm", t0))" && at.meta.nameFrom == "app", "fallback app + time: \(at.meta.title)")
+let firstDir = at.dir
+check(at.modify(1) { $0.text = "How do I deploy the worker" } && at.meta.title == "\(day) · How do I deploy the worker", "text arriving renames: \(at.meta.title)")
+check(at.modify(1) { $0.note = "worker 部署" } && at.meta.title == "\(day) · worker 部署" && at.text.hasPrefix("# \(day) · worker 部署\n"), "note arriving renames, heading follows")
+check(at.dir == firstDir, "folder keeps its first name")
+at.add(cl, now: t0); at.modify(2) { $0.note = "later note" }
+check(at.meta.title.hasPrefix("\(day) · worker 部署"), "a later note does not replace a note name")
+let atDisk = TrayStore.list().first { $0.dir.lastPathComponent == at.dir.lastPathComponent }
+check(atDisk?.meta.title == at.meta.title, "new name saved to tray.json (recent trays list)")
+// 4. a name typed by hand is never overwritten
+var cm = Capture(); cm.app = "Claude"
+let mt = Tray(first: cm, now: t0); mt.add(cm, now: t0)
+mt.rename("我的名字")
+mt.modify(1) { $0.text = "recognized words"; $0.note = "a note" }
+check(mt.meta.title == "我的名字" && mt.text.hasPrefix("# 我的名字\n"), "manual rename survives text and note")
+// Old trays (no nameFrom in tray.json) keep their names
+check((try? JSONDecoder().decode(TrayMeta.self, from: Data(#"{"title":"x","titleEdited":false,"baseTitle":"x","created":0,"lastCapture":0,"count":1,"sources":[]}"#.utf8)))?.nameFrom == nil, "old tray.json still reads")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

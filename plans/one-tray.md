@@ -23,3 +23,13 @@ Casey gathers captures from several windows into one tray. Enter / Hand to AI on
 ## Public build without phone capture
 
 Casey, 2026-12-14: the public 0.7.0 does not include phone capture; it stays on her own Mac for about two weeks. `build.sh` builds phone capture only with `PHONE=1`: on by default for the local install (`./build.sh`), off by default for `./build.sh --package` (the public build). Without it, `phone.swift` and `phonewindow.swift` are left out, both "连接手机 AI…" menu items are compiled out, and nothing contacts the relay. `--package` stops with an error if the app or MCP binary contains the relay address or the phone menu text. The product page keeps "makes no network connection" and has no phone section.
+
+## Better tray names (Casey, 2026-12-14)
+
+Recent Trays showed many trays named "Claude" (Claude desktop's window title) and one named after an image file in Preview ("HYTu01NWoAAiA8Z (2700×2183)").
+
+- A window title is weak when, after cleaning, it is empty, equals the app name, or is an image file name (with a "(W×H)" size or an image extension).
+- With a weak title the tray is named from the first note; with no note, from the first words of the recognized text (6 words, at most 30 characters); otherwise app + time.
+- A better name replaces a weaker one when it arrives later: recognized text replaces app + time, and a note replaces both. A name typed by hand (rename) is never replaced.
+- Only the name and the heading change. The folder keeps its first name, because screenshots are still being written there.
+- `TrayMeta.nameFrom` records where the name came from ("app", "text", "note"; nil = window title). Older tray.json files read fine.
