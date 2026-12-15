@@ -508,16 +508,29 @@ check(old2.modify(1) { $0.text = "real words here" } && old2.meta.title == "\(da
 // A chip alone does not name a tray; a typed note still does (Casey's tray "2026-12-15 · Summarize", 2026-12-15)
 var chipCap = cl; chipCap.text = "原来已经换好了：昨晚你直接让开发对话重装"
 let ct = Tray(first: chipCap, now: t0); ct.add(chipCap, now: t0)
-check(ct.modify(1) { $0.note = "Summarize" } && ct.meta.nameFrom == "text" && !ct.meta.title.contains("Summarize"), "chip note is not a name: \(ct.meta.title)")
+check(ct.modify(1) { $0.note = "Summarize" } && ct.meta.nameFrom == "chip" && ct.meta.title == "\(day) · Summarize：原来已经换好了：昨晚你直接让开发对话重装", "chip + first words: \(ct.meta.title)")
 _ = ct.modify(1) { $0.note = "总结一下；Explain this" }
-check(ct.meta.nameFrom == "text", "chips in both languages, old wording too: \(ct.meta.title)")
-check(ct.modify(1) { $0.note = "总结一下；部署步骤要记下来" } && ct.meta.title == "\(day) · 部署步骤要记下来" && ct.meta.nameFrom == "note", "typed words beside a chip name it: \(ct.meta.title)")
+check(ct.meta.title == "\(day) · 总结一下：原来已经换好了：昨晚你直接让开发对话重装", "the first chip in the note, as picked: \(ct.meta.title)")
+check(ct.modify(1) { $0.note = "总结一下；部署步骤要记下来" } && ct.meta.title == "\(day) · 部署步骤要记下来" && ct.meta.nameFrom == "note", "typed words beside a chip win: \(ct.meta.title)")
 var chipCap2 = cl; chipCap2.note = "Summarize"; chipCap2.text = "first words of the text"
 let ct2 = Tray(first: chipCap2, now: t0); ct2.add(chipCap2, now: t0)
-check(ct2.meta.title == "\(day) · first words of the text", "chip on the first capture: named from the text: \(ct2.meta.title)")
+check(ct2.meta.title == "\(day) · Summarize：first words of the…", "chip on the first capture: \(ct2.meta.title)")
+var later = cl; later.text = "second capture words"; later.note = "Explain"
+ct2.add(later, now: t0)
+check(ct2.meta.title == "\(day) · Summarize：first words of the…", "a later capture's chip does not rename: \(ct2.meta.title)")
+// The chip is picked while the text is still being recognized: the name comes when the text does
+var early = cl; early.text = CaptureCard.pendingText
+let et = Tray(first: early, now: t0); et.add(early, now: t0)
+_ = et.modify(1) { $0.note = "Explain" }
+check(et.meta.nameFrom == "app", "chip before the text: app + time for now: \(et.meta.title)")
+check(et.modify(1) { $0.text = "why the build fails" } && et.meta.title == "\(day) · Explain：why the build fails", "then chip + words: \(et.meta.title)")
+// No chip: first words only, as before
+var noChip = cl; noChip.text = "just some words"
+let pl = Tray(first: noChip, now: t0); pl.add(noChip, now: t0)
+check(pl.meta.title == "\(day) · just some words" && pl.meta.nameFrom == "text", "no chip: words only")
 let old3 = Tray(first: chipCap, now: t0); old3.add(chipCap, now: t0)
 old3.forceNameForTest("Summarize", from: "note")
-check(old3.modify(1) { $0.text = "real words here" } && old3.meta.title == "\(day) · real words here", "old chip name is replaced: \(old3.meta.title)")
+check(old3.modify(1) { $0.text = "real words here"; $0.note = "Summarize" } && old3.meta.title == "\(day) · Summarize：real words here", "a tray named after a chip alone (0.7.0 test) is renamed: \(old3.meta.title)")
 check(CaptureCard.intents.prefix(2) == ["总结一下", "解释一下"], "zh chips unchanged")
 Lang.forced = "en"
 check(CaptureCard.intents == ["Summarize", "Explain", "Translate into English", "Find the source"], "en chips without 'this'")

@@ -47,7 +47,7 @@ struct TrayMeta: Codable {
     var sources: [String] = [] // distinct source keys (URL, file path, or app + window title)
     var lastSource: String?    // source key of the latest capture
     var sentCount: Int?        // items 1…sentCount were handed off before; later ones are new
-    var nameFrom: String?      // window title said nothing useful: "app" (app + time), "text" (OCR words) or "note"; nil = window title
+    var nameFrom: String?      // window title said nothing useful: "app" (app + time), "text" (OCR words), "chip" (chip + OCR words) or "note"; nil = window title
 }
 
 struct TrayInfo {
@@ -116,21 +116,41 @@ enum TrayStore {
             .joined(separator: " ")
     }
 
+    /// The first chip request in a note, as it was picked ("Summarize", "总结一下"); "" if none.
+    static func chip(_ note: String) -> String {
+        note.components(separatedBy: CharacterSet(charactersIn: "；;，,\n"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { intentWords.contains($0.lowercased()) } ?? ""
+    }
+
+    /// "Summarize：原来已经换好了…": the chip, then the first words of the recognized text (Casey, 2026-12-15).
+    /// The text part is shorter (20 characters) so the whole name stays readable.
+    static func chipName(_ c: Capture) -> String {
+        let k = chip(c.note), w = words(c.text, max: 20)
+        return k.isEmpty || w.isEmpty ? "" : k + "：" + w
+    }
+
     /// The first few words of a note or recognized text: about 6 words, at most 30 characters.
     /// "" for the placeholder shown while the text is still being recognized.
-    static func words(_ s: String) -> String {
+    static func words(_ s: String, max: Int = 30) -> String {
         if pendingTexts.contains(s.trimmingCharacters(in: .whitespacesAndNewlines)) { return "" }
         let line = s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
         var t = line.split(separator: " ", omittingEmptySubsequences: true).prefix(6).joined(separator: " ")
-        if t.count > 30 { t = String(t.prefix(30)).trimmingCharacters(in: .whitespaces) + "…" }
+        if t.count > max {
+            var cut = String(t.prefix(max))
+            // English: end on a whole word rather than "the t…"
+            if let sp = cut.lastIndex(of: " "), !t[cut.endIndex...].hasPrefix(" ") { cut = String(cut[..<sp]) }
+            t = cut.trimmingCharacters(in: .whitespaces) + "…"
+        }
         return t
     }
 
     /// The tray's name and where it came from: the window title when it says something;
-    /// otherwise the note, then the first words of the recognized text, then app name + time.
+    /// otherwise the words typed in the note, then chip + first words, then the first words of the recognized text, then app name + time.
     static func name(_ c: Capture, at d: Date) -> (title: String, from: String?) {
         if !isWeakTitle(c.windowTitle, app: c.app) { return (cleanTitle(c.windowTitle), nil) }
         let n = words(namingNote(c.note)); if !n.isEmpty { return (n, "note") }
+        let k = chipName(c); if !k.isEmpty { return (k, "chip") }
         let w = words(c.text); if !w.isEmpty { return (w, "text") }
         return ("\(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app) \(fmt("HH:mm", d))", "app")
     }
@@ -483,16 +503,19 @@ final class Tray {
     }
 
     /// A tray named after its app + time (or after recognized words) takes a better name when one arrives:
-    /// recognized text beats app + time, a note beats both. A name the user typed is never touched.
+    /// app + time < recognized words < chip + words of the first capture < words typed in a note.
+    /// A name the user typed is never touched.
     /// Only the name and heading change; the folder keeps its first name (screenshots are being written there).
     @discardableResult
     private func betterName(from c: Capture) -> Bool {
         guard !meta.titleEdited, var from = meta.nameFrom else { return false }
         if TrayStore.pendingTexts.contains(meta.baseTitle) { from = "app" }   // named after the placeholder (before this fix)
-        if from == "note", TrayStore.namingNote(meta.baseTitle).isEmpty { from = "app" }   // named after a chip (before this fix)
+        if from == "note", TrayStore.namingNote(meta.baseTitle).isEmpty { from = "app" }   // named after a chip alone (before this fix)
         guard from != "note" else { return false }
         let note = TrayStore.words(TrayStore.namingNote(c.note)), words = TrayStore.words(c.text)
+        let chip = c.n <= 1 ? TrayStore.chipName(c) : ""   // only the first capture's chip names the tray
         if !note.isEmpty { meta.baseTitle = note; meta.nameFrom = "note" }
+        else if !chip.isEmpty, from != "chip" || chip != meta.baseTitle { meta.baseTitle = chip; meta.nameFrom = "chip" }
         else if from == "app", !words.isEmpty { meta.baseTitle = words; meta.nameFrom = "text" }
         else { return false }
         meta.title = TrayStore.autoTitle(meta)
