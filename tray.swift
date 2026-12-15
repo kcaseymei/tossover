@@ -100,8 +100,13 @@ enum TrayStore {
         return t.range(of: "\\.(png|jpe?g|gif|heic|webp|tiff?|bmp)$", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// The text a capture holds until recognition finishes (the strip shows it). Never a name.
+    static let pendingTexts = ["（正在识别…）", "(Recognizing…)"]
+
     /// The first few words of a note or recognized text: about 6 words, at most 30 characters.
+    /// "" for the placeholder shown while the text is still being recognized.
     static func words(_ s: String) -> String {
+        if pendingTexts.contains(s.trimmingCharacters(in: .whitespacesAndNewlines)) { return "" }
         let line = s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
         var t = line.split(separator: " ", omittingEmptySubsequences: true).prefix(6).joined(separator: " ")
         if t.count > 30 { t = String(t.prefix(30)).trimmingCharacters(in: .whitespaces) + "…" }
@@ -469,7 +474,8 @@ final class Tray {
     /// Only the name and heading change; the folder keeps its first name (screenshots are being written there).
     @discardableResult
     private func betterName(from c: Capture) -> Bool {
-        guard !meta.titleEdited, let from = meta.nameFrom, from != "note" else { return false }
+        guard !meta.titleEdited, var from = meta.nameFrom, from != "note" else { return false }
+        if TrayStore.pendingTexts.contains(meta.baseTitle) { from = "app" }   // named after the placeholder (before this fix)
         let note = TrayStore.words(c.note), words = TrayStore.words(c.text)
         if !note.isEmpty { meta.baseTitle = note; meta.nameFrom = "note" }
         else if from == "app", !words.isEmpty { meta.baseTitle = words; meta.nameFrom = "text" }
@@ -494,6 +500,9 @@ final class Tray {
         }
         save()
     }
+
+    /// Tests only: a name as an older build would have saved it.
+    func forceNameForTest(_ base: String, from: String?) { meta.baseTitle = base; meta.nameFrom = from; meta.title = TrayStore.autoTitle(meta) }
 
     var wasSent: Bool { isHandedOff || isFetched }
 

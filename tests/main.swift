@@ -494,5 +494,26 @@ check(cs2.images == [kt.dir.appendingPathComponent("2.png").path] && cs2.text.ha
 try? FileManager.default.removeItem(at: kt.dir.appendingPathComponent("1.png"))
 check(ChatClipboard.make(kt.text).images.count == 1, "chat: a missing screenshot file is left out")
 
+// Not named after the "recognizing" placeholder (Casey's tray "2026-12-14 · (Recognizing…)", 2026-12-14)
+var cp = Capture(); cp.app = "Claude"; cp.windowTitle = "Claude"; cp.text = CaptureCard.pendingText
+let pt = Tray(first: cp, now: t0); pt.add(cp, now: t0)
+check(pt.meta.nameFrom == "app" && !pt.meta.title.contains("识别") && !pt.meta.title.contains("Recogniz"), "placeholder text is not a name: \(pt.meta.title)")
+check(pt.modify(1) { $0.text = "然后 Q 退出 Claude 再打开" } && pt.meta.title == "\(day) · 然后 Q 退出 Claude 再打开", "recognized text renames it: \(pt.meta.title)")
+var en2 = cp; Lang.forced = "en"; en2.text = CaptureCard.pendingText; Lang.forced = "zh"
+check(TrayStore.words(en2.text) == "" && TrayStore.words("(Recognizing…)") == "", "English placeholder ignored too")
+// A tray saved before the fix, named after the placeholder, takes the text when it arrives
+let old2 = Tray(first: cp, now: t0); old2.add(cp, now: t0)
+old2.forceNameForTest("(Recognizing…)", from: "text")
+check(old2.modify(1) { $0.text = "real words here" } && old2.meta.title == "\(day) · real words here", "old placeholder name is replaced: \(old2.meta.title)")
+check(CaptureCard.intents.prefix(2) == ["总结一下", "解释一下"], "zh chips unchanged")
+Lang.forced = "en"
+check(CaptureCard.intents == ["Summarize", "Explain", "Translate into English", "Find the source"], "en chips without 'this'")
+Lang.forced = "zh"
+
+// ⌘ read as 8 or ° before a letter, in Chinese text
+check(Formatter.cleanup("Disconnect，然后 8Q 退出 Claude 再打开；后 °Q退出 Claude 再打开：") == "Disconnect，然后 ⌘Q 退出 Claude 再打开；后 ⌘Q退出 Claude 再打开：", "8Q / °Q before Chinese → ⌘Q")
+check(Formatter.cleanup("温度 25°C以上") == "温度 25°C以上" && Formatter.cleanup("8V 电池") == "8V 电池" && Formatter.cleanup("8K 视频") == "8K 视频" && Formatter.cleanup("8W 充电") == "8W 充电", "°C, 8V, 8W, 8K kept")
+check(Formatter.cleanup("型号 A8Q 发布") == "型号 A8Q 发布" && Formatter.cleanup("press 8Q now") == "press 8Q now", "not inside a word, not in English")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

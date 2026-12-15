@@ -160,6 +160,9 @@ enum Formatter {
         var t = s.trimmingCharacters(in: .whitespaces)
         // "Al" read for "AI" (lower-case L): only when it stands alone.
         t = t.replacingOccurrences(of: #"(?<![A-Za-z])Al(?![A-Za-z])"#, with: "AI", options: .regularExpression)
+        // "⌘Q" read as "8Q" or "°Q" (Casey, 2026-12-14). Only for Q and Z (8V, 8W are volts and watts) standing alone and followed by
+        // Chinese ("然后 8Q 退出"), so "8K"、"25°C"、"8V 电池" and model names stay as they are.
+        t = t.replacingOccurrences(of: #"(?<![^\s\p{Han}，。：；（、“])[8°]([QZ])(?=\s*\p{Han})"#, with: "⌘$1", options: .regularExpression)
         // Stray spaces between Chinese characters.
         t = t.replacingOccurrences(of: #"(?<=\p{Han}) +(?=\p{Han})"#, with: "", options: .regularExpression)
         return t

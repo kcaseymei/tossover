@@ -61,7 +61,7 @@ final class CardPanel: EditKeysPanel {
 final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
     static let width: CGFloat = 380
     static let idle: TimeInterval = 6          // nothing happening, or since the last change
-    static var pendingText: String { L("（正在识别…）", "(Recognizing…)") }   // shown until the recognized text arrives
+    static var pendingText: String { L(TrayStore.pendingTexts[0], TrayStore.pendingTexts[1]) }   // shown until the recognized text arrives
     static let afterSpeaking: TimeInterval = 8 // Option released: Handy still has to transcribe and paste
 
     var onChange: (() -> Void)?   // the tray text changed
@@ -163,7 +163,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     /// Preset requests for the agent; picking one fills the note, which stays editable.
     static var intents: [String] {
-        [L("总结一下", "Summarize this"), L("解释一下", "Explain this"), L("翻译成中文", "Translate into English"), L("找出处", "Find the source")]
+        [L("总结一下", "Summarize"), L("解释一下", "Explain"), L("翻译成中文", "Translate into English"), L("找出处", "Find the source")]
     }
 
     @objc private func showIntents(_ sender: NSButton) {
