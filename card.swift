@@ -433,7 +433,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
         actions.orientation = .horizontal
         actions.spacing = 4
 
-        let hintText = NSTextField(wrappingLabelWithString: L("开启辅助功能后，能记下 PDF 的文件名和页码。", "Turn on Accessibility to keep the PDF's file name and page."))
+        let hintText = NSTextField(wrappingLabelWithString: L("开启辅助功能，可记下文件名和页码。", "Turn on Accessibility to keep the file name and page."))
         hintText.font = .systemFont(ofSize: 11)
         hintText.textColor = .secondaryLabelColor
         hintText.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
