@@ -58,7 +58,7 @@ Later experiments (2026-12-14):
   - It needs Accessibility.
   - It must check before every ⌘V that the same app is still frontmost.
   - A test run whose window failed to come forward pasted test images into the Claude app's input; nothing was sent.
-  - It is not built.
+  - It is not built: parked until Casey tries it by hand in the real chat sites (Casey, 2026-12-14). The test paste into the Claude app was found and cleared by Casey; nothing was sent.
 
 Built:
 - `chatcopy.swift`: clean text without screenshot paths ("（截图：附图 k）"), only the new items' screenshots after a hand-off, and the pasteboard as a text item plus one PNG item per screenshot.
