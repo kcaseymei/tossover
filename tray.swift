@@ -103,6 +103,19 @@ enum TrayStore {
     /// The text a capture holds until recognition finishes (the strip shows it). Never a name.
     static let pendingTexts = ["（正在识别…）", "(Recognizing…)"]
 
+    /// Preset requests the card's ▾ chips put in the note, both languages (and the older "… this" wording).
+    /// A note made only of these says nothing about the content, so it never names a tray.
+    static let intentPairs = [("总结一下", "Summarize"), ("解释一下", "Explain"), ("翻译成中文", "Translate into English"), ("找出处", "Find the source")]
+    static let intentWords: Set<String> = Set(intentPairs.flatMap { [$0.0, $0.1] } + ["Summarize this", "Explain this", "Translate this into English", "Find the source of this"]).reduce(into: []) { $0.insert($1.lowercased()) }
+
+    /// The part of a note that may name a tray: what the user typed, without the chip requests.
+    static func namingNote(_ note: String) -> String {
+        note.components(separatedBy: CharacterSet(charactersIn: "；;，,\n"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !intentWords.contains($0.lowercased()) }
+            .joined(separator: " ")
+    }
+
     /// The first few words of a note or recognized text: about 6 words, at most 30 characters.
     /// "" for the placeholder shown while the text is still being recognized.
     static func words(_ s: String) -> String {
@@ -117,7 +130,7 @@ enum TrayStore {
     /// otherwise the note, then the first words of the recognized text, then app name + time.
     static func name(_ c: Capture, at d: Date) -> (title: String, from: String?) {
         if !isWeakTitle(c.windowTitle, app: c.app) { return (cleanTitle(c.windowTitle), nil) }
-        let n = words(c.note); if !n.isEmpty { return (n, "note") }
+        let n = words(namingNote(c.note)); if !n.isEmpty { return (n, "note") }
         let w = words(c.text); if !w.isEmpty { return (w, "text") }
         return ("\(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app) \(fmt("HH:mm", d))", "app")
     }
@@ -474,9 +487,11 @@ final class Tray {
     /// Only the name and heading change; the folder keeps its first name (screenshots are being written there).
     @discardableResult
     private func betterName(from c: Capture) -> Bool {
-        guard !meta.titleEdited, var from = meta.nameFrom, from != "note" else { return false }
+        guard !meta.titleEdited, var from = meta.nameFrom else { return false }
         if TrayStore.pendingTexts.contains(meta.baseTitle) { from = "app" }   // named after the placeholder (before this fix)
-        let note = TrayStore.words(c.note), words = TrayStore.words(c.text)
+        if from == "note", TrayStore.namingNote(meta.baseTitle).isEmpty { from = "app" }   // named after a chip (before this fix)
+        guard from != "note" else { return false }
+        let note = TrayStore.words(TrayStore.namingNote(c.note)), words = TrayStore.words(c.text)
         if !note.isEmpty { meta.baseTitle = note; meta.nameFrom = "note" }
         else if from == "app", !words.isEmpty { meta.baseTitle = words; meta.nameFrom = "text" }
         else { return false }

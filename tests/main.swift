@@ -505,6 +505,19 @@ check(TrayStore.words(en2.text) == "" && TrayStore.words("(Recognizing…)") == 
 let old2 = Tray(first: cp, now: t0); old2.add(cp, now: t0)
 old2.forceNameForTest("(Recognizing…)", from: "text")
 check(old2.modify(1) { $0.text = "real words here" } && old2.meta.title == "\(day) · real words here", "old placeholder name is replaced: \(old2.meta.title)")
+// A chip alone does not name a tray; a typed note still does (Casey's tray "2026-12-15 · Summarize", 2026-12-15)
+var chipCap = cl; chipCap.text = "原来已经换好了：昨晚你直接让开发对话重装"
+let ct = Tray(first: chipCap, now: t0); ct.add(chipCap, now: t0)
+check(ct.modify(1) { $0.note = "Summarize" } && ct.meta.nameFrom == "text" && !ct.meta.title.contains("Summarize"), "chip note is not a name: \(ct.meta.title)")
+_ = ct.modify(1) { $0.note = "总结一下；Explain this" }
+check(ct.meta.nameFrom == "text", "chips in both languages, old wording too: \(ct.meta.title)")
+check(ct.modify(1) { $0.note = "总结一下；部署步骤要记下来" } && ct.meta.title == "\(day) · 部署步骤要记下来" && ct.meta.nameFrom == "note", "typed words beside a chip name it: \(ct.meta.title)")
+var chipCap2 = cl; chipCap2.note = "Summarize"; chipCap2.text = "first words of the text"
+let ct2 = Tray(first: chipCap2, now: t0); ct2.add(chipCap2, now: t0)
+check(ct2.meta.title == "\(day) · first words of the text", "chip on the first capture: named from the text: \(ct2.meta.title)")
+let old3 = Tray(first: chipCap, now: t0); old3.add(chipCap, now: t0)
+old3.forceNameForTest("Summarize", from: "note")
+check(old3.modify(1) { $0.text = "real words here" } && old3.meta.title == "\(day) · real words here", "old chip name is replaced: \(old3.meta.title)")
 check(CaptureCard.intents.prefix(2) == ["总结一下", "解释一下"], "zh chips unchanged")
 Lang.forced = "en"
 check(CaptureCard.intents == ["Summarize", "Explain", "Translate into English", "Find the source"], "en chips without 'this'")
@@ -514,6 +527,7 @@ Lang.forced = "zh"
 check(Formatter.cleanup("Disconnect，然后 8Q 退出 Claude 再打开；后 °Q退出 Claude 再打开：") == "Disconnect，然后 ⌘Q 退出 Claude 再打开；后 ⌘Q退出 Claude 再打开：", "8Q / °Q before Chinese → ⌘Q")
 check(Formatter.cleanup("温度 25°C以上") == "温度 25°C以上" && Formatter.cleanup("8V 电池") == "8V 电池" && Formatter.cleanup("8K 视频") == "8K 视频" && Formatter.cleanup("8W 充电") == "8W 充电", "°C, 8V, 8W, 8K kept")
 check(Formatter.cleanup("型号 A8Q 发布") == "型号 A8Q 发布" && Formatter.cleanup("press 8Q now") == "press 8Q now", "not inside a word, not in English")
+check(Formatter.cleanup("然后 36Q 退出 Claude；38Z 撤销") == "然后 ⌘Q 退出 Claude；⌘Z 撤销", "36Q / 38Z before Chinese → ⌘")
 
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

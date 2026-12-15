@@ -163,7 +163,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
 
     /// Preset requests for the agent; picking one fills the note, which stays editable.
     static var intents: [String] {
-        [L("总结一下", "Summarize"), L("解释一下", "Explain"), L("翻译成中文", "Translate into English"), L("找出处", "Find the source")]
+        TrayStore.intentPairs.map { L($0.0, $0.1) }
     }
 
     @objc private func showIntents(_ sender: NSButton) {
