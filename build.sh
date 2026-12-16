@@ -6,7 +6,7 @@
 # Bundle id: app.tossover.TossOver (was local.casey.textgrab until 2026-12-07; permissions are tied to it).
 set -e
 cd "$(dirname "$0")"
-VERSION="0.6.1"
+VERSION="0.7.0"
 MIN_OS="13.0"
 SOURCES=(main.swift chatcopy.swift chatpaste.swift format.swift source.swift permissions.swift menus.swift tray.swift traywindow.swift card.swift hotkeys.swift connect.swift connectwindow.swift dot.swift cleanup.swift settingswindow.swift pdfpage.swift pdfopen.swift)
 # Phone capture (relay) is in Casey's own build only, for now (Casey, 2026-12-14: not in the public 0.7.0).
