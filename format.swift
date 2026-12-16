@@ -163,6 +163,12 @@ enum Formatter {
         // "⌘Q" read as "8Q" or "°Q" (Casey, 2026-12-14). Only for Q and Z (8V, 8W are volts and watts) standing alone and followed by
         // Chinese ("然后 8Q 退出"), so "8K"、"25°C"、"8V 电池" and model names stay as they are.
         t = t.replacingOccurrences(of: #"(?<![^\s\p{Han}，。：；（、“])(?:8|°|3[68])([QZ])(?=\s*\p{Han})"#, with: "⌘$1", options: .regularExpression)
+        // "⌃⌥V" read as "^CV" and "⌃V" as "^V" (Casey, 2026-12-15; Claude app, dark UI): only a capital key letter right
+        // after "^", standing alone and followed by Chinese, as with ⌘ above. So "x^2", "^C" in terminal output and
+        // "A^B" stay. A space goes back between the shortcut and the Chinese after it.
+        t = t.replacingOccurrences(of: #"(?<![^\s\p{Han}，。：；（、“])\^C([A-Z])(?=\s*\p{Han})"#, with: "⌃⌥$1", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"(?<![^\s\p{Han}，。：；（、“])\^([A-Z])(?=\s*\p{Han})"#, with: "⌃$1", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"(?<=⌃)(⌥?[A-Z])(?=\p{Han})"#, with: "$1 ", options: .regularExpression)
         // Stray spaces between Chinese characters.
         t = t.replacingOccurrences(of: #"(?<=\p{Han}) +(?=\p{Han})"#, with: "", options: .regularExpression)
         return t

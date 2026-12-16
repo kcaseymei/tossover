@@ -651,5 +651,12 @@ Lang.forced = "zh"
 let vm = NSMenu(); MenuBuilder.fill(vm, acts(dot: false), trayName: "x", count: 1)
 check(vm.items[3].title == "复制整盘（文字＋截图）  ⌃⌥V", "copy whole tray sits with the other shortcuts, showing ⌃⌥V: \(vm.items[3].title)")
 
+// ⌃ / ⌥ read as "^" / "C" before a key letter, in Chinese text (Casey, 2026-12-15)
+check(Formatter.cleanup("^CV快捷键") == "⌃⌥V 快捷键", "^CV before Chinese → ⌃⌥V, with the space back")
+check(Formatter.cleanup("按 ^CB 放进这一盘，^N 新开") == "按 ⌃⌥B 放进这一盘，⌃N 新开", "^CB / ^N before Chinese")
+check(Formatter.cleanup("按 ^C 停止") == "按 ⌃C 停止", "^C alone before Chinese → ⌃C")
+check(Formatter.cleanup("x^2 平方；A^B 测试；^CV then") == "x^2 平方；A^B 测试；^CV then", "math, letters before ^ and no Chinese after stay")
+check(Formatter.cleanup("press ^C to stop") == "press ^C to stop", "terminal ^C in English stays")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)
