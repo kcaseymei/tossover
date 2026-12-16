@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920,height=1080">
+<title>TossOver · End card studies</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>@css</style>
+</head>
+<body>
+<main data-composition-id="main" data-start="0" data-duration="16" data-width="1920" data-height="1080" data-fps="30">
+<div id="stage" class="clip" data-start="0" data-duration="16" data-track-index="0" data-track-kind="graphics">
+  <section id="focus">
+    <div class="brackets"><i></i><i></i><i></i><i></i></div>
+    <div class="focusBrand">@brand<h1>TossOver</h1></div>
+    <p>Box it. Add a note. <b>Hand it to your AI.</b></p>
+    @choices<small>Free · Mac</small>
+    <div class="framePlane">@plane</div>
+  </section>
+  <section id="mail">
+    <div class="backFold"></div>
+    <div class="letter">
+      <div class="stamp">@brand</div>
+      <h1>TossOver</h1><p>@line</p>
+      @choices<small>Free · Mac</small>
+    </div>
+    <svg class="fold" viewBox="0 0 1600 540">
+      <defs>
+        <linearGradient id="lip" x2=".12" y2="1"><stop stop-color="#ffc581"/><stop offset="1" stop-color="#ed6b25"/></linearGradient>
+        <linearGradient id="pocket" x2=".1" y2="1"><stop stop-color="#ffb35c"/><stop offset="1" stop-color="#ff893b"/></linearGradient>
+      </defs>
+      <path d="M0 25L838 496 1600 25V490Q1600 540 1550 540H50Q0 540 0 490Z" fill="url(#lip)"/>
+      <path d="M10 523L741 339Q800 322 859 339L1590 523Q1575 540 1550 540H50Q25 540 10 523Z" fill="url(#pocket)" stroke="#ffcf96" stroke-width="5"/>
+    </svg>
+    <div class="seal">@plane</div>
+  </section>
+  <section id="dock">
+    <div class="desktop">
+      <h1>TossOver</h1><p>@line</p>
+      @choices<small>Free · Mac</small>
+      <div class="shelf">
+        <div class="tile message"><svg viewBox="0 0 100 100"><path fill="#fff" d="M17 44Q17 16 50 16T83 44Q83 73 46 73L24 85 28 67Q17 59 17 44Z"/></svg></div>
+        <div class="tile notes"><i></i></div>
+        <div class="tile mainTile">@brand</div>
+        <div class="tile letterTile"><svg viewBox="0 0 100 100"><rect x="14" y="25" width="72" height="52" rx="7" fill="white"/><path d="M14 30L50 55 86 30" fill="none" stroke="#2582e7" stroke-width="5"/></svg></div>
+        <div class="tile chart"><i></i><i></i><i></i></div>
+      </div>
+      <div class="dockPlane">@plane</div>
+    </div>
+  </section>
+  <section id="map">
+    <div class="city">
+      <svg viewBox="0 0 1710 848">
+        <defs><pattern id="blocks" patternUnits="userSpaceOnUse" width="220" height="143" patternTransform="rotate(-24)">
+          <rect width="220" height="143" fill="#fffdf6"/><rect x="6" y="7" rx="14" width="207" height="129" fill="#ede6d8"/>
+        </pattern></defs>
+        <rect width="1710" height="848" fill="url(#blocks)"/>
+        <path d="M1171 0H1710V491L1655 417 1599 439 1529 290 1365 354 1280 158 1206 192Z" fill="#88ceeb"/>
+        <path d="M1442 630L1644 536 1710 685V816L1548 848Z M682 89L930 -24 997 94 748 210Z" fill="#9ed6a3"/>
+        <path d="M639 697L1710 224M1127 848L868 268" stroke="#fff" stroke-width="49"/><path d="M639 697L1710 224M1127 848L868 268" stroke="#ffca7f" stroke-width="34"/>
+        <path class="route" d="M956 685C1204 820 1413 601 1206 546C1046 503 997 714 1207 676C1367 647 1432 409 1373 274" fill="none" stroke="#532779" stroke-width="11" stroke-dasharray="14 26" stroke-linecap="round"/>
+        <g class="pin"><path d="M1375 314Q1273 203 1273 151a102 102 0 1 1 204 0Q1477 203 1375 314Z" fill="#35175a" stroke="white" stroke-width="10"/><circle cx="1375" cy="151" r="37" fill="white"/></g>
+      </svg>
+      <div class="mapPlane">@plane</div>
+      <div class="mapPanel">
+        <div class="mapHead">@brand<h1>TossOver</h1></div>
+        <p>Box it. Add a note.<br>Hand it to your AI.</p>
+        @choices<small>Free · Mac</small>
+      </div>
+    </div>
+  </section>
+  <div id="cursor"><svg viewBox="0 0 62 76"><path d="M5 5 52 43 31 45 43 66 31 72 20 49 5 64Z" fill="#29144c" stroke="white" stroke-width="4" stroke-linejoin="round"/></svg></div>
+</div>
+</main>
+<script>@script</script>
+</body></html>

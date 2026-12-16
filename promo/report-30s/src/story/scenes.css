@@ -1,0 +1,70 @@
+/* The first two pairs share a camera and the same left-to-right transfer. */
+#daily { position:absolute; inset:0; overflow:hidden }
+.dailyWindow { width:840px; height:742px; top:212px; border-radius:32px }
+.dailyWindow .bar,#exportApp .bar,#codeWindow .bar { font-size:31px; height:74px }
+#messages,#lesson { left:85px }
+#maps,#notes { left:995px }
+#messages .bar { color:#006540; background:#d7f9e8; border-color:#b4edd3 }
+.invite { height:110px; display:flex; align-items:center; gap:18px; padding-left:53px }
+.invite .avatar { width:64px; height:64px }
+.invite span { background:#f2edfb; font-size:34px; padding:12px 25px; border-radius:32px }
+#poster { width:730px; height:527px; position:relative; margin:auto; overflow:hidden; border-radius:22px }
+#poster svg,#slide svg,#poster>* { position:absolute }
+.showDate { left:45px; top:42px; font-weight:770; font-size:28px; letter-spacing:.075em }
+#poster b { left:37px; top:92px; font-weight:840; font-size:114px; line-height:.94; letter-spacing:-.059em }
+#poster strong { top:393px; left:42px; font-size:70px; color:white; font-weight:700; letter-spacing:-.032em }
+#maps .bar,#exportApp .bar { color:#124dad; background:#e6f4ff; border-color:#cbe7ff }
+.mapClip { height:668px; position:relative; overflow:hidden }
+#streets { width:840px }
+#searchBox { position:absolute; inset:42px 44px auto; background:white; border:4px solid #d6d7e7;
+  height:116px; border-radius:32px; box-shadow:0 10px 34px #43598730; display:flex; align-items:center; padding:0 32px; gap:23px; font-size:52px; font-weight:600 }
+#searchBox svg { width:46px; fill:none; stroke:#44506d; stroke-width:5; stroke-linecap:round }
+#searchHint,#noteHint,#codeHint { color:#70628a; font-weight:450; position:absolute }
+#searchHint { left:100px }
+#mapPin { position:absolute; top:289px; left:360px; width:100px; transform-origin:50% 96%; filter:drop-shadow(0 9px 6px #65290544) }
+.insert { display:inline-block; vertical-align:middle; height:1.08em; margin:-.13em 0 0 5px; width:4px; background:#1475fb }
+#pasteKeys { display:flex; gap:9px; position:absolute; top:974px; left:1340px; color:var(--ink) }
+#pasteKeys kbd { border-radius:13px; background:white; box-shadow:inset 0 -5px #cbb5e9; font:620 41px/69px -apple-system,sans-serif; padding-bottom:3px; width:72px; text-align:center }
+#lesson .bar { background:#f1eafe }
+#slide { height:558px; color:white; position:relative; overflow:hidden }
+#lessonTitle { position:absolute; top:109px; left:53px; font-size:70px; letter-spacing:-.04em; font-weight:740 }
+#listSource { position:absolute; top:228px; left:60px; font-size:60px; line-height:1.42; letter-spacing:-.025em; font-weight:510 }
+#controls { position:relative; display:flex; align-items:center; gap:28px; padding:21px 36px 0; height:110px; background:#23103e; color:#fff; font-size:30px }
+#controls svg { width:39px; fill:currentColor }
+#controls svg:last-child { width:34px; margin-left:auto }
+#videoTrack { position:absolute; background:#79639b; inset:10px 36px auto; height:8px; border-radius:6px }
+#videoTrack i { width:41.87%; display:block; background:#ff9a60; border-radius:6px; height:100%; position:relative; transform-origin:0 0 }
+#videoTrack i:after { content:""; position:absolute; right:-9px; top:-6px; width:20px; height:20px; border-radius:50%; background:#ff9a60 }
+#notes .bar { color:#86500a; background:#fff1b9; border-color:#ffe286 }
+.notePage { padding:102px 55px; font-size:52px; letter-spacing:-.03em; line-height:1.62 }
+.notePage b { display:block; font-size:70px; line-height:1.19; letter-spacing:-.045em; margin-bottom:42px }
+#noteLines { white-space:nowrap }
+#deadline:not(:empty) { margin-left:.21em }
+#noteLines i { background:#d4840a }
+#exportApp { width:1510px; left:205px; top:223px }
+.exportBody { display:flex; gap:50px; height:374px; padding:24px 44px; align-items:center }
+.exportControls { display:grid; justify-items:center; flex:1; gap:30px }
+#exportButton,#exportError,#bugNote,#issueTray,.issueHeader,#pathChoice { display:flex; align-items:center }
+#exportButton { background:#1769cf; color:white; font-size:40px; font-weight:610; gap:14px; padding:22px 40px; border-radius:19px }
+#exportButton svg { width:42px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round }
+#exportError { background:#fff1e9; color:#aa2911; width:578px; height:125px; font-size:50px; font-weight:690; gap:21px; justify-content:center; border-radius:18px }
+#exportError b { display:grid; place-items:center; border-radius:50%; width:57px; height:57px; color:white; background:#cf3818; font-size:42px }
+#bugNote { position:absolute; top:652px; left:875px; width:846px; height:108px; padding:0 26px; font-size:43px;
+  background:white; border:3px solid #f18b4f; border-radius:24px; color:var(--ink); box-shadow:0 12px 28px #56230833 }
+#bugNote kbd { background:#eedfff; font-size:30px; border-radius:10px; padding:11px 16px; letter-spacing:0 }
+#bugNote span { color:var(--accent); margin:0 22px; font-weight:660 }
+#issueTray { position:absolute; top:718px; left:90px; width:1740px; height:268px; padding:28px 42px; border-radius:26px; background:white; justify-content:space-between }
+.issueHeader { gap:21px; font-size:39px; font-weight:680; letter-spacing:-.036em }
+.issueHeader .mark { width:78px }
+.issueHeader small { display:block; color:var(--sub); font-size:28px; font-weight:500; margin-top:8px }
+#bugTicket { width:548px; height:212px; border-radius:19px; border:3px solid #ffbc8b; background:#fff9f2; display:grid; padding:19px 30px; align-content:space-between }
+#bugTicket span { font-size:28px; color:#105bb6 }
+#bugTicket b { font-size:40px; font-weight:650 }
+#bugTicket strong { font-size:32px; color:var(--accent); font-weight:580 }
+#pathChoice { font-size:38px; font-weight:620; padding:28px 39px; border-radius:19px; background:#e8f0ff; color:#154ba2 }
+#codeWindow { width:1610px; left:155px; top:237px; height:417px }
+#codeWindow .bar { background:#f6f1ff }
+#codeField { position:relative; font-size:43px; line-height:1.52; padding:34px 42px; border:3px solid #bc9ae9; border-radius:26px; margin:29px; height:283px; font-weight:480 }
+#pathLine span { color:#5a3391; font-weight:640; white-space:nowrap; display:inline-block; font-size:39px; margin-top:16px }
+#flyingMark { position:absolute; width:94px; top:-47px; left:-47px; z-index:5; pointer-events:none; filter:drop-shadow(0 5px 4px #54123436) }
+#air { position:absolute; inset:0; pointer-events:none; z-index:4 }

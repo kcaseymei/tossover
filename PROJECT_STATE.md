@@ -4,6 +4,7 @@
 
 - Latest release **0.7.0**: tag `v0.7.0` on `main` at `5aae135`, https://github.com/kcaseymei/tossover/releases/tag/v0.7.0. The public zip has no phone capture. The `one-tray` branch is merged into `main` (`7adc0e1`), and the release notes are in `release-notes/0.7.0.md`.
 - Casey's own install is 0.7.0 built with `PHONE=1`.
+- Product page with the 48-second demo video is live (`27fda67`); its source is in `promo/report-30s/`.
 
 <!-- PHONE-HANDOFF-BEGIN PH-20261207-tossover-phone-01 -->
 ## Hand-off PH-20261207-tossover-phone-01 (2026-12-07 21:45 PST)

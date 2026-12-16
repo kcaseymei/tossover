@@ -1,0 +1,27 @@
+/* A single ticket with a detachable violet stub. The seam is punched through both edges. */
+.extended #end {
+  left:115px; top:152px; width:1690px; height:776px; padding:0; border-radius:53px;
+  text-align:left; color:#29144c; background:linear-gradient(105deg,#fffdf8,#fff8ee 70%); box-shadow:none;
+  mask-image:radial-gradient(circle at 1130px 0,transparent 0 30px,#000 31px),
+             radial-gradient(circle at 1130px 100%,transparent 0 30px,#000 31px);
+  mask-composite:intersect
+}
+#stub { position:absolute; right:0; top:0; width:560px; height:100% }
+#stub svg { width:100%; height:100% }
+#perforation { position:absolute; top:42px; bottom:42px; left:1114px; width:6px;
+  background:radial-gradient(ellipse 3px 8px at center,#907a995e 80%,transparent 100%) center/6px 26px repeat-y }
+#endMark { position:absolute; left:105px; top:93px; width:152px; height:152px }
+#endMark svg { width:100%; height:100% }
+.extended #corners { top:72px; left:84px; width:194px; height:194px }
+.extended #corners i { width:29px; height:29px; border-width:6px 0 0 6px }
+.extended #end h1 { position:absolute; top:78px; left:319px; margin:0; font-size:151px; font-weight:760; letter-spacing:-.062em }
+.extended #end p { position:absolute; top:308px; left:99px; font-size:77px; font-weight:560; color:var(--ink); line-height:1.12; letter-spacing:-.043em }
+.extended #end p b { color:#bc410e; font-weight:675 }
+.extended #end small { position:absolute; right:0; bottom:84px; width:560px; text-align:center; font-size:45px; font-weight:610; color:#fff8ed; letter-spacing:-.02em }
+.extended .cta { position:absolute; top:564px; left:96px; justify-content:start; margin:0; gap:27px }
+.extended .cta>div { gap:17px; height:121px; border-radius:28px; padding:0 34px; font-size:40px; white-space:nowrap }
+.extended .cta>div:last-child { background:transparent; border:3px solid #d1c4da; color:#3c255d; font-size:37px }
+.extended #download { font-size:44px; background:#bf420d; box-shadow:0 6px 0 #902c09,0 12px 22px #932d0e33 }
+.extended #download svg { overflow:visible }
+.extended #ripple { top:87% }
+#glint { position:absolute; inset:0; background:linear-gradient(115deg,transparent 44%,#fff5 50%,transparent 56%) 100% 0 / 300% 100% }

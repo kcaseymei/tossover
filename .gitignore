@@ -5,3 +5,12 @@ dist/
 !assets/*.png
 relay/node_modules/
 relay/.wrangler/
+
+# Decision pages stay local: the repo is public (Casey 2026-12-16)
+pages/
+
+# Earlier design and promo rounds stay local; only the latest goes in the repo (Casey 2026-12-16)
+design/hero-options/v[1-8]-*.html
+design/hero-options/new-tray-buttons.html
+promo/report-20s/
+design/

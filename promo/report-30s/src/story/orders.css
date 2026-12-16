@@ -1,0 +1,16 @@
+/* The dedicated tray shot separates the invoice from an unrelated order export. */
+#keyN { top:219px }
+#issueTray { top:699px }
+#pathLine span { background:#f0e6ff; padding:0 12px; border-radius:9px }
+#replyHint { visibility:hidden }
+#exportApp .bar { color:#006050; background:#cdf6e9; border-color:#a2dfcf }
+#exportButton { background:#087465 }
+.orders { width:700px; padding:0 22px; color:#123938 }
+.orders b { display:block; font-size:52px; letter-spacing:-.04em; margin-bottom:18px }
+.orders>div { display:grid; grid-template-columns:160px 1fr auto; align-items:center;
+  height:75px; font-size:33px; border-top:2px solid #dfedeb }
+.orders span:first-child { color:#4a6868 }
+.orders span:last-child { padding:5px 22px; border-radius:50px; color:#006050; background:#dbf7ec; font-size:27px }
+#history { border-color:#d8c2fa; background:#faf7ff }
+#history small { font-size:26px }
+#history .thumbSet { margin-left:12px; margin-right:14px; transform:scale(1.15) }

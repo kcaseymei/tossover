@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920,height=1080">
+<title>TossOver · @story · @variant</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>@style</style>
+</head>
+<body>
+<main id="root" class="@variant" data-composition-id="main" data-start="0" data-duration="@duration" data-width="1920" data-height="1080" data-fps="30">
+  <div id="scene" class="clip" data-start="0" data-duration="@duration" data-track-index="0" data-track-kind="graphics">
+    @switcher
+    <div id="menubar">
+      <b id="app">Mail</b><span>File</span><span>Edit</span><span>View</span><span>Window</span>
+      <span class="mark"></span>
+      <svg viewBox="0 0 88 24"><path d="M1 7Q14-4 27 7L14 22Z" fill="currentColor"/><rect x="49" y="4" width="33" height="16" rx="4" stroke="currentColor" fill="none" stroke-width="2"/><rect x="52" y="7" width="26" height="10" rx="2" fill="currentColor"/><path d="M86 10v4" stroke="currentColor" stroke-width="3"/></svg>
+      <span>Fri Nov 20</span><span>4:52 PM</span>
+    </div>
+    <div id="workspace" data-layout-allow-overflow>
+      <section id="report" class="appWindow">
+        <div class="bar">@tools
+          <svg class="mb" viewBox="0 0 30 30" stroke="#1467da" stroke-linecap="round" stroke-width="4" stroke-dasharray=".05 6"><path d="M3 9v12M9 3v24M15 3v24M21 3v24M27 9v12"/></svg>Metabase
+        </div>
+        <div class="port"><div class="paper">
+          <div id="plot">@plot</div>
+          <div id="numbers">@table</div>
+        </div></div>
+      </section>
+      <section id="mail" class="appWindow">
+        <div class="bar">@tools
+          <svg class="mb" viewBox="0 0 30 30"><rect x="1" y="1" width="28" height="28" rx="7" fill="#287de0"/><path d="M5 9h20v13H5z" fill="white"/><path d="m5 9 10 8 10-8" stroke="#287de0" stroke-width="1.6" fill="none"/></svg>Mail
+        </div>
+        <div class="port"><div class="paper">
+          <div class="from">@avatar<div><b>Maya Chen</b><small>To me</small></div><time>4:41 PM</time></div>
+          <div class="subject">@subject</div>
+          <div id="request">@question</div>
+          <div class="reply"><div class="to"><svg viewBox="0 0 24 24"><path d="m8 5-6 6 6 6M3 11h10q8 0 8 8"/></svg>Maya Chen</div>
+            <div class="replyBody"><span id="replyHint">Reply to Maya…</span><div id="replyTable">@replyTable</div>@replyCaret</div>
+          </div>
+        </div></div>
+      </section>
+      <section id="tray">
+        <div id="trayHead">
+          <span class="mark"></span><div><strong id="trayName">@subject</strong>
+          <div id="count"><span id="single">1 item</span><span id="double">2 items</span><code>tray.md</code></div></div>
+        </div>
+        <div id="slot1" class="slot">@ticket1</div>
+        <div id="slot2" class="slot">@ticket2</div>
+        <div id="newButton"><span>+</span>@newTray <kbd>⌃⌥N</kbd></div>
+        @handoff
+        <div id="fresh"><div class="freshTop"><span class="mark"></span>New tray</div>
+          <div class="empty">This tray: empty (the next capture starts one)</div>
+          <div class="recent">Recent trays</div>
+          <div id="history"><div class="thumbSet"><div>@question</div><div>@plot</div></div><div>@subject<small>2 items &nbsp;·&nbsp; tray.md</small></div><span>›</span></div>
+        </div>
+      </section>
+      <section id="chat" class="appWindow">
+        <div class="bar">@tools<svg class="bubble" viewBox="0 0 24 24"><path d="M5 19 2 22V7a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4Z"/></svg>New chat</div>
+        <div id="composer"><div id="focus"></div>
+          <div id="hint">Ask anything</div>
+          <div id="paste">
+            <div class="intro">(The 2 screenshots follow below in order: image 1–2.)</div>
+            <div class="item">## Item 1 · Mail · @subject</div>
+            <div class="shotRef">(Screenshot: attached image 1)</div>
+            <div>&gt; @ask @detail</div>
+            <div class="noteText">Note: @note</div>
+            <div class="item">## Item 2 · Metabase · @chartName</div>
+            <div class="shotRef">(Screenshot: attached image 2)</div>
+            <div>&gt; @chartText</div>
+            <div class="noteText">Note: Explain</div>
+          </div>
+          <div id="image1" class="attachment"><div>@question</div></div>
+          <div id="image2" class="attachment"><div>@plot</div></div>
+          <div class="chatTools"><span>+</span><svg viewBox="0 0 28 28"><path d="M23 14 13 24a7 7 0 0 1-10-10L14 3a5 5 0 0 1 7 7L10 21a3 3 0 0 1-4-4L16 7"/></svg><span class="send">↑</span></div>
+        </div>
+      </section>
+    </div>
+    @scenes
+    <div id="captions">@chapters</div>
+    <div id="copied"><span class="mark"></span>Copied @count characters</div>
+    <div id="box"><i></i><i></i><i></i><i></i></div>
+    <div id="strip"><div id="noteField"><span>Note:</span> <b id="typed"></b><b id="quickTyped">Explain</b><i></i></div>
+      <div id="chips"><span>Summarize</span><span id="explain">Explain</span><span>Translate into English</span><span>Find the source</span></div>
+    </div>
+    <div id="carry1" class="carry" data-layout-allow-overlap>@ticket1</div>
+    <div id="carry2" class="carry" data-layout-allow-overlap>@ticket2</div>
+    <div id="bundle" data-layout-allow-overlap><div>@ticket2</div><div>@ticket1</div></div>
+    <div id="agent">@agentLabel<div id="route">@plane</div>
+      <code><span>›</span><span id="read">Reading tray.md — 2 items, 2 notes</span></code></div>
+    <section id="end">
+      @stub
+      @endMark@corners<h1>TossOver</h1>
+      <p>@tagline</p>
+      <div class="cta">
+        <div id="download"><svg viewBox="0 0 24 24"><path id="downArrow" d="M12 3v12m-5-5 5 5 5-5"/><path d="M3 16v4h18v-4"/></svg>Download for Mac@ripple</div>
+        <div><svg viewBox="0 0 24 24"><path d="m12 2 3 6.4 7 1-5 5 .9 7.1L12 18l-6.1 3.5 1.1-7-5-5 7-1Z"/></svg>Star on GitHub</div>
+      </div>
+      <small>Free · Mac</small>
+    </section>
+    <div id="pointer">
+      <div id="pulse"></div>
+      <svg id="arrow" viewBox="0 0 62 76"><path d="M5 5 52 43 31 45 43 66 31 72 20 49 5 64Z" fill="#29144c" stroke="white" stroke-width="4" stroke-linejoin="round"/></svg>
+      <svg id="cross" viewBox="0 0 60 60"><path d="M30 3v54M3 30h54" stroke="white" stroke-width="7"/><path d="M30 3v54M3 30h54" stroke="#29144c" stroke-width="3"/></svg>
+    </div>
+  </div>
+  <audio id="soundtrack" src="assets/promo.wav" data-start="0" data-duration="@duration" data-track-index="2" data-volume="1"></audio>
+</main>
+<script>@motion</script>
+</body></html>

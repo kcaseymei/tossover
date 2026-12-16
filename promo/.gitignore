@@ -1,3 +1,8 @@
 node_modules/
 .hyperframes/
 render.log
+
+# Big render outputs and audio stay local (Casey 2026-12-16 commit: keep the repo small; the live video is docs/media/tossover-demo.mp4)
+report-*/renders/
+report-*/**/*.mp4
+report-*/**/*.wav

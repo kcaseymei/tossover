@@ -1,0 +1,114 @@
+<div id="daily" data-layout-allow-overflow>
+  <section id="messages" class="appWindow dailyWindow">
+    <div class="bar">@tools Messages</div>
+    <div class="invite">@avatar<span>See you there?</span></div>
+    <div id="poster">
+      <svg viewBox="0 0 730 527" aria-hidden="true">
+        <rect width="730" height="527" fill="#ffcb61"/>
+        <circle cx="589" cy="124" r="241" fill="#ef552b"/>
+        <g transform="translate(568 250) rotate(-22)">
+          <circle r="192" fill="#281344"/>
+          <g stroke="#71569b" stroke-width="2" fill="none">
+            <circle r="174"/><circle r="161"/><circle r="148"/><circle r="135"/><circle r="122"/><circle r="109"/><circle r="96"/>
+          </g>
+          <circle r="71" fill="#85deb8"/><circle r="13" fill="#281344"/>
+          <path d="M-61 -133A146 146 0 0 1 62 -132M-71 -158A173 173 0 0 1 72 -158" stroke="#bea3ef" stroke-linecap="round" stroke-width="5" fill="none"/>
+        </g>
+        <path d="M-12 373Q206 308 427 390T760 332V552H-12Z" fill="#321760"/>
+        <g transform="translate(488 497) rotate(-20)" stroke="#321760" stroke-width="4">
+          <path d="M0 0V-63H301V52H0Z" fill="#fff6db"/>
+          <path d="M42 -63V48M84 -63V48M126 -63V48M168 -63V48M210 -63V48M252 -63V48M294 -63V48"/>
+          <path d="M42 -63V-7M84 -63V-7M168 -63V-7M210 -63V-7M252 -63V-7" stroke-width="22"/>
+        </g>
+      </svg>
+      <div class="showDate">FRIDAY &nbsp; / &nbsp; 8 PM</div><b>Jazz<br>Night</b>
+      <strong>88 King St</strong>
+    </div>
+  </section>
+  <section id="maps" class="appWindow dailyWindow">
+    <div class="bar">@tools Maps</div>
+    <div class="mapClip">
+      <svg id="streets" viewBox="0 0 840 682">
+        <rect width="840" height="682" fill="#a4ddf7"/>
+        <g transform="rotate(-22 420 341)">
+          <path d="M-220 -180H694V363L800 452V954H-220Z" fill="#eee9de"/>
+          <path d="M41 42H260V287H41ZM434 514H641V702H434Z" fill="#a6dba7"/>
+          <g fill="white">
+            <path d="M-100 0H690v14H-100ZM-100 88H690v14H-100ZM-100 190H690v14H-100ZM-100 295H695v14H-100ZM-100 503H806v14H-100ZM-100 585H806v14H-100ZM-100 691H806v14H-100Z"/>
+            <path d="M0 -110h14v950H0ZM120 -110h14v950H120ZM270 -110h14v950H270ZM378 -110h14v950H378ZM510 -110h14v950H510ZM643 -110h14v950H643ZM757 426h14v444H757Z"/>
+          </g>
+          <path d="M-180 406H747" stroke="#fff" stroke-width="45"/>
+          <path d="M-180 406H747" stroke="#fbc777" stroke-width="32"/>
+          <g fill="#646886" font-size="23" font-weight="610" text-anchor="middle">
+            <text x="201" y="362">King St</text><text x="449" y="257">Berry St</text>
+            <text x="201" y="475">Townsend St</text>
+          </g>
+        </g>
+      </svg>
+      <div id="mapPin"><svg viewBox="0 0 100 124"><path fill="#e94c32" stroke="white" stroke-width="6" d="M50 118C26 90 5 71 5 49a45 45 0 1 1 90 0c0 22-21 41-45 69Z"/><circle cx="50" cy="49" r="17" fill="white"/></svg></div>
+      <div id="searchBox">
+        <svg viewBox="0 0 50 50"><circle cx="20" cy="20" r="15"/><path d="M31 31l14 14"/></svg>
+        <div id="searchHint">Search Maps</div><div id="streetText">88 King St<i class="insert"></i></div>
+      </div>
+    </div>
+  </section>
+  <section id="lesson" class="appWindow dailyWindow">
+    <div class="bar">@tools Video</div>
+    <div id="slide">
+      <svg viewBox="0 0 840 558" aria-hidden="true">
+        <rect width="840" height="558" fill="#32175d"/>
+        <g id="slideArt">
+          <circle cx="789" cy="11" r="170" fill="#ea6631"/>
+          <circle cx="814" cy="22" r="98" fill="#ffb366"/>
+          <path d="M520 558L840 246V558Z" fill="#9063ec"/>
+          <path d="M645 558L840 365V558Z" fill="#bdb4ff"/>
+          <path d="M754 558L840 470V558Z" fill="#8ae3c6"/>
+        </g>
+      </svg>
+      <div id="lessonTitle">Before the demo</div>
+      <div id="listSource">Prepare slides<br>Send recap</div>
+    </div>
+    <div id="controls"><div id="videoTrack"><i></i></div>
+      <svg viewBox="0 0 48 48"><path id="pause" d="M6 4H19V44H6ZM29 4H42V44H29Z"/><path id="play" d="M10 3L44 24 10 45Z"/></svg>
+      <span>02:14 &nbsp; / &nbsp; 05:20</span>
+      <svg viewBox="0 0 48 48"><path d="M5 16V5H16M32 5H43V16M5 32V43H16M32 43H43V32" stroke="currentColor" stroke-width="5" fill="none"/></svg>
+    </div>
+  </section>
+  <section id="notes" class="appWindow dailyWindow">
+    <div class="bar">@tools Notes</div>
+    <div class="notePage">
+      <b>Demo checklist</b>
+      <div id="noteHint">Start typing…</div>
+      <div id="noteLines">Prepare slides<br>Send recap<span id="deadline"></span><i class="insert"></i></div>
+    </div>
+  </section>
+  <div id="pasteKeys"><kbd>⌘</kbd><kbd>V</kbd></div>
+</div>
+<section id="exportApp" class="appWindow">
+  <div class="bar">@tools @issueApp</div>
+  <div class="exportBody">
+    @exportBody
+    <div class="exportControls">
+      <div id="exportButton"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/></svg>Export CSV</div>
+      <div id="exportError"><b>!</b>CSV export failed</div>
+    </div>
+  </div>
+</section>
+<div id="bugNote"><kbd>⌃⌥B</kbd><span>Note</span><div id="fixNote"></div><i class="insert"></i></div>
+<section id="issueTray">
+  <div class="issueHeader"><span class="mark"></span><div>@issueName<small>1 item &nbsp;·&nbsp; tray.md</small></div></div>
+  <div id="bugTicket"><span>@issueApp</span><b>CSV export failed</b><strong>Note: Find the cause</strong></div>
+  <div id="pathChoice">Hand to AI (path)</div>
+</section>
+<section id="codeWindow" class="appWindow">
+  <div class="bar">@tools Codex</div>
+  <div id="codeField">
+    <span id="codeHint">Ask Codex</span>
+    <div id="pathLine">Please read this tray, and look at each item's screenshot too: <span>/Users/you/TossOver/trays/2026-11-20 · @issueName/tray.md</span><i class="insert"></i></div>
+  </div>
+</section>
+
+<svg id="air" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+  <path id="trail" fill="none" stroke="#f58b44" stroke-width="5" stroke-linecap="round"/>
+</svg>
+<div id="flyingMark">@plane</div>
