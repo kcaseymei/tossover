@@ -110,7 +110,7 @@ final class CaptureCard: NSObject, NSTextFieldDelegate, NSTextViewDelegate {
             header.stringValue = previousCopied ? L("新开一盘 · 上一盘已复制，可以贴给 AI", "New tray · previous tray copied, paste it to your AI")
                                                 : L("新开一盘 · ", "New tray · ") + tray.meta.title
         } else {
-            header.stringValue = L("这一盘已有 \(c.n) 段 · ", "\(c.n) items in this tray · ") + tray.meta.title
+            header.stringValue = L("这一盘已有 \(c.n) 段 · ", "\(MenuText.items(c.n)) in this tray · ") + tray.meta.title
         }
         header.toolTip = tray.meta.title
         editor.string = c.text

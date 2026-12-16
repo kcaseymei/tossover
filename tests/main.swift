@@ -673,5 +673,17 @@ check(jobText.components(separatedBy: "\n").count == 3 && jobText.components(sep
 check(jobText.hasSuffix("for recurring monthly program reviews, revealing a 37% onboarding drop-off among young adults during a long interest survey and cutting it to 32% after streamlining the survey."), "the wrapped bullet still joins")
 check(Formatter.cleanup("全部托盘..") == "全部托盘…" && Formatter.cleanup("全部托盘...") == "全部托盘…" && Formatter.cleanup("v1.2.3 版本") == "v1.2.3 版本", ".. after Chinese → …")
 
+check(MenuText.items(1) == "1 item" && MenuText.items(2) == "2 items" && MenuText.items(0) == "0 items", "1 item, 2 items")
+let idir = FileManager.default.temporaryDirectory.appendingPathComponent("tossover-item-\(UUID().uuidString)")
+setenv("TOSSOVER_ROOT", idir.path, 1)
+Lang.forced = "en"
+var ic = Capture(); ic.app = "Notes"; ic.windowTitle = "Single"; ic.text = "a"
+let it1 = Tray(first: ic, now: t0); it1.add(ic, now: t0)
+let oneRow = MenuBuilder.recent([(TrayStore.info(it1.dir)!, false)], copyHandOff: { _ in }, copyWhole: { _ in }, switchTo: { _ in }, allTrays: {}, now: t0)
+check(oneRow.items[0].title.contains(" · 1 item · "), "recent row says 1 item: \(oneRow.items[0].title)")
+Lang.forced = "zh"
+unsetenv("TOSSOVER_ROOT")
+try? FileManager.default.removeItem(at: idir)
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

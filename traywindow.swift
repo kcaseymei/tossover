@@ -40,7 +40,7 @@ final class TrayWindow: NSObject, NSTextViewDelegate, NSTextFieldDelegate {
     }
 
     private func updateTitle() {
-        panel?.title = tray.map { L("收集盘 · \($0.meta.count) 段", "Tray · \($0.meta.count) items") } ?? L("收集盘", "Tray")
+        panel?.title = tray.map { L("收集盘 · \($0.meta.count) 段", "Tray · " + MenuText.items($0.meta.count)) } ?? L("收集盘", "Tray")
     }
 
     // MARK: links on the source lines

@@ -25,6 +25,8 @@ enum MenuText {
     static var switchTo: String { L("切到这一盘", "Switch to this tray") }
     static var allTrays: String { L("全部托盘…", "All trays…") }
     static var connect: String { L("连接", "Connect") }
+    /// "1 item", "2 items" (Casey, 2026-12-15).
+    static func items(_ n: Int) -> String { n == 1 ? "1 item" : "\(n) items" }
     static var connectAgent: String { L("连接 Agent…", "Agent…") }
     static var settings: String { L("设置…", "Settings…") }
     static var help: String { L("帮助和权限…", "Help & permissions…") }
@@ -94,7 +96,7 @@ enum MenuBuilder {
         if trays.isEmpty { menu.addItem(ClosureItem(L("还没有托盘", "No trays yet"), nil)) }
         for (info, isCurrent) in trays {
             let when = TrayStore.fmt(Calendar.current.isDate(info.meta.lastCapture, inSameDayAs: now) ? "HH:mm" : "M/d HH:mm", info.meta.lastCapture)
-            let title = short(info.meta.title) + L(" · \(info.meta.count) 段 · \(when)", " · \(info.meta.count) items · \(when)")
+            let title = short(info.meta.title) + L(" · \(info.meta.count) 段 · \(when)", " · \(MenuText.items(info.meta.count)) · \(when)")
                 + (isCurrent ? L("（当前）", " (current)") : "")
             let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             let sub = NSMenu()
