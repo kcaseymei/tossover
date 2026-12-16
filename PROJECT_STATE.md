@@ -1,11 +1,16 @@
 # TossOver project state
 
+## Current release (2026-12-15)
+
+- Latest release **0.7.0**: tag `v0.7.0` on `main` at `5aae135`, https://github.com/kcaseymei/tossover/releases/tag/v0.7.0. The public zip has no phone capture. The `one-tray` branch is merged into `main` (`7adc0e1`), and the release notes are in `release-notes/0.7.0.md`.
+- Casey's own install is 0.7.0 built with `PHONE=1`.
+
 <!-- PHONE-HANDOFF-BEGIN PH-20261207-tossover-phone-01 -->
 ## Hand-off PH-20261207-tossover-phone-01 (2026-12-07 21:45 PST)
 
 - Source session: local session b4f99cbb (TossOver dev, started by 【ideas】TossOver local_53169968). Auto-switch after 3 compactions (project-handoff rule).
 - Hand-over status: taken over 2026-12-07 by the relay-build side session (started from local_f35ef249 "小卡片、托盘和 MCP", now top level). Read-only check passed (directory, commit 007324c, decisions, first step).
-- Working directory: `/Users/caseymei/Desktop/workspace/projects/tossover`, branch `main`, clean after commit of this file. Latest release 0.6.1 (`aecb9f2`); plan commits `53a1ad7`, `65da4e8`.
+- Working directory: `/Users/caseymei/Desktop/workspace/projects/tossover`, branch `main`, clean after commit of this file. Latest release at hand-off time 0.6.1 (`aecb9f2`; now 0.7.0, see above); plan commits `53a1ad7`, `65da4e8`.
 
 ### Goal
 Build the phone-capture relay described in `plans/phone-capture.md`: from Claude and ChatGPT on the phone, save into a TossOver tray on the Mac.
