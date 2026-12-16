@@ -114,3 +114,11 @@ Copy whole tray gets the shortcut ⌃⌥V and moves up into the shortcut group a
 - It waits for ⌃⌥ to be released before the first ⌘V.
 - The guards are the same as from the menu. Without them it copies the stitched version.
 - The shortcut can be changed in Settings → Shortcuts. If a user already had ⌃⌥V on another action when shortcuts were migrated, this one starts switched off.
+
+## OCR fixes for 0.7.0 (Casey, 2026-12-15)
+
+Three misreads from Casey's trays are fixed. On all 48 of her saved captures, only those spots changed, compared with the previous build.
+- **"Power BI DAX)":** Vision's top candidate lost the "(", but a lower candidate had it. When the top candidate has a ")" with no "(" before it, and a candidate about as sure is the same text with the "(" put back, that candidate is taken. Brackets carried over from the line before or after are left alone.
+- **"Apr 2026 - Present" merged into the next bullet:** a line that starts far left of the line above (more than 0.3 of the width, such as a right-aligned date beside a job title) starts a new paragraph.
+- **"全部托" / "盘…" read as "脑..":** a short (≤ 4 characters) low-confidence line is read again at 2x together with the line above. The new read is kept only if the line above comes back unchanged. ".." or "..." right after Chinese becomes "…".
+- **Tried and rejected:** OCR of every capture at 2x, and re-reading every low-confidence line at 2x. On her captures, both changed many lines, some for the worse (for example "Disconnect，然后 8Q 退出" came back as garbage).

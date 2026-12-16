@@ -710,18 +710,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do { try task.run() } catch { busy = false; dot.land(received: false) }
     }
 
-    static func recognize(_ image: CGImage) -> (text: String, stats: OCRStats) {
+    static func textRequest() -> VNRecognizeTextRequest {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         // Let Vision detect the language: covers Chinese, English, Japanese, Korean, European languages and more.
         request.automaticallyDetectsLanguage = true
+        return request
+    }
+
+    static func recognize(_ image: CGImage) -> (text: String, stats: OCRStats) {
+        let request = textRequest()
         try? VNImageRequestHandler(cgImage: image).perform([request])
-        let lines = (request.results ?? []).compactMap { obs -> OCRLine? in
-            guard let c = obs.topCandidates(1).first else { return nil }
-            return OCRLine(text: c.string, box: obs.boundingBox, confidence: c.confidence)
+        let obs = request.results ?? []
+        var lines = obs.compactMap { o -> OCRLine? in
+            let cands = o.topCandidates(3)
+            guard let c = cands.first else { return nil }
+            // "Power BI DAX)": a lower candidate with the "(" put back (Casey, 2026-12-15).
+            let text = Formatter.pickCandidate(cands.map(\.string), confidences: cands.map(\.confidence))
+            return OCRLine(text: text, box: o.boundingBox, confidence: c.confidence)
+        }
+        // A short, unsure fragment wrapped onto its own line ("全部托" / "盘…" read as "脑.."): read it again with the
+        // line above at 2x, and take it only if that read gives the line above unchanged (Casey, 2026-12-15).
+        if lines.count == obs.count {
+            for i in lines.indices.dropFirst() where lines[i].confidence <= 0.3 && lines[i].text.filter({ !$0.isWhitespace }).count <= 4 {
+                guard let crop = crop2x(image, lines[i - 1].box.union(lines[i].box)) else { continue }
+                let again = textRequest()
+                try? VNImageRequestHandler(cgImage: crop).perform([again])
+                let r = (again.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                if r.count == 2, r[0] == lines[i - 1].text, !r[1].isEmpty { lines[i].text = r[1] }
+            }
         }
         return (Formatter.format(lines, aspect: CGFloat(image.width) / CGFloat(max(image.height, 1))), OCRStats(lines))
+    }
+
+    /// The part of `image` under a Vision box (normalized, origin bottom-left), with a little margin, scaled up 2x.
+    static func crop2x(_ image: CGImage, _ box: CGRect) -> CGImage? {
+        let w = CGFloat(image.width), h = CGFloat(image.height), pad = 0.15 * box.height * h
+        let r = CGRect(x: box.minX * w - pad, y: (1 - box.maxY) * h - pad, width: box.width * w + 2 * pad, height: box.height * h + 2 * pad)
+            .integral.intersection(CGRect(x: 0, y: 0, width: w, height: h))
+        guard !r.isEmpty, let c = image.cropping(to: r),
+              let ctx = CGContext(data: nil, width: c.width * 2, height: c.height * 2, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(c, in: CGRect(x: 0, y: 0, width: c.width * 2, height: c.height * 2))
+        return ctx.makeImage()
     }
 
     func finish(_ text: String) {

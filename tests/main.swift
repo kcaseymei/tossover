@@ -658,5 +658,20 @@ check(Formatter.cleanup("按 ^C 停止") == "按 ⌃C 停止", "^C alone before 
 check(Formatter.cleanup("x^2 平方；A^B 测试；^CV then") == "x^2 平方；A^B 测试；^CV then", "math, letters before ^ and no Chinese after stay")
 check(Formatter.cleanup("press ^C to stop") == "press ^C to stop", "terminal ^C in English stays")
 
+// OCR fixes from Casey's trays (2026-12-15)
+check(Formatter.pickCandidate(["Power BI DAX) funnel", "Power BI DAX) funnel", "Power BI (DAX) funnel"], confidences: [1, 1, 1]) == "Power BI (DAX) funnel", "lost ( put back from a candidate")
+check(Formatter.pickCandidate(["percentages and dates). PDF", "percentages and dates. PDF"], confidences: [1, 1]) == "percentages and dates). PDF", ") carried from the line before stays")
+check(Formatter.pickCandidate(["page (the 1-2 page", "page the 1-2 page"], confidences: [1, 1]) == "page (the 1-2 page", "( carried to the next line stays")
+check(Formatter.pickCandidate(["BI DAX) x", "BI (DAX) x"], confidences: [1, 0.5]) == "BI DAX) x", "a much less sure candidate is not taken")
+let job = [OCRLine(text: "Data Analyst", box: CGRect(x: 0.017, y: 0.743, width: 0.099, height: 0.214), confidence: 1),
+           OCRLine(text: "Apr 2026 - Present", box: CGRect(x: 0.836, y: 0.750, width: 0.141, height: 0.200), confidence: 1),
+           OCRLine(text: "Developed and published a Power BI (DAX) funnel dashboard to Power BI Service with scheduled report refreshes for", box: CGRect(x: 0.033, y: 0.481, width: 0.891, height: 0.219), confidence: 1),
+           OCRLine(text: "recurring monthly program reviews, revealing a 37% onboarding drop-off among young adults during a long interest survey and", box: CGRect(x: 0.048, y: 0.267, width: 0.933, height: 0.216), confidence: 1),
+           OCRLine(text: "cutting it to 32% after streamlining the survey.", box: CGRect(x: 0.049, y: 0.067, width: 0.339, height: 0.216), confidence: 1)]
+let jobText = Formatter.format(job, aspect: 1838.0 / 160)
+check(jobText.components(separatedBy: "\n").count == 3 && jobText.components(separatedBy: "\n")[1] == "Apr 2026 - Present", "right-aligned date stays on its own line: \(jobText.prefix(80))")
+check(jobText.hasSuffix("for recurring monthly program reviews, revealing a 37% onboarding drop-off among young adults during a long interest survey and cutting it to 32% after streamlining the survey."), "the wrapped bullet still joins")
+check(Formatter.cleanup("全部托盘..") == "全部托盘…" && Formatter.cleanup("全部托盘...") == "全部托盘…" && Formatter.cleanup("v1.2.3 版本") == "v1.2.3 版本", ".. after Chinese → …")
+
 print(failures == 0 ? "\nall passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)
