@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TossOver — box it, add a note, hand it to your AI agent</title>
+<title>TossOver — box it, add a note, hand it to any AI</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<meta name="description" content="A macOS menu-bar app: box anything on screen and hand its text, screenshot, source link and your note to your AI agent in one paste, or let the agent fetch it.">
+<meta name="description" content="A macOS menu-bar app: box anything on screen and hand its text, screenshot, source link and your note to any AI chat or agent in one paste, or let the agent fetch it.">
+<meta property="og:title" content="TossOver — box it, add a note, hand it to any AI">
+<meta property="og:description" content="Stop screenshotting, pasting and explaining where it came from. Free, open-source macOS menu-bar app.">
+<meta property="og:image" content="https://kcaseymei.github.io/tossover/og.jpg">
+<meta property="og:url" content="https://kcaseymei.github.io/tossover/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root {
   --bg: #faf8f4; --panel: #ffffff; --ink: #1d1b18; --muted: #6b665e; --line: #e4dfd6;
@@ -40,10 +46,7 @@ header.top { display: flex; align-items: center; justify-content: space-between;
 .way .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
 .way .flow span { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 2px 9px; }
 .way .flow i { font-style: normal; color: var(--accent); }
-.way kbd, .demo-label kbd { font: 500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: .12em; background: var(--soft); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; }
-.side { text-align: center; color: var(--muted); font-size: 15px; margin: 22px auto 0; max-width: 640px; }
-.side kbd { font: 500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: .12em; background: var(--soft); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; color: var(--ink); }
-.demo-label { text-align: center; color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+.way kbd { font: 500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: .12em; background: var(--soft); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; }
 
 .hero { padding: 44px 0 26px; text-align: center; }
 h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 18px; font-weight: 750; }
@@ -58,8 +61,6 @@ h1 em { font-style: normal; color: var(--accent); }
 .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 16px; font-size: 13px; }
 .chips > * { border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; color: var(--muted); background: var(--panel); text-decoration: none; }
-.chips .warn { color: var(--accent); border-color: var(--accent); }
-.chips .warn:hover { background: var(--sel); }
 .values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 34px; }
 .values div { border-top: 2px solid var(--accent); padding-top: 10px; }
 .values b { display: block; font-size: 16px; margin-bottom: 4px; }
@@ -73,84 +74,16 @@ h1 em { font-style: normal; color: var(--accent); }
 .faq details ul { color: var(--muted); margin: 8px 0 0; padding-left: 1.2em; max-width: 700px; }
 .faq details li { margin: 4px 0; }
 
-/* ---------- demo ---------- */
-.demo { margin: 34px auto 10px; }
-.screen { position: relative; aspect-ratio: 16 / 9.4; background: var(--screen); border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; font-size: clamp(9px, 1.45vw, 15px); }
-.menubar { position: absolute; inset: 0 0 auto 0; height: 5.2%; background: rgba(127,120,105,.16); display: flex; align-items: center; justify-content: flex-end; padding: 0 2%; gap: 1.4em; color: var(--muted); font-size: .8em; }
-.menubar svg { width: 1.25em; height: 1.25em; color: var(--ink); transition: color .3s, transform .3s; }
-.screen.s-card .menubar svg, .screen.s-note .menubar svg { color: var(--accent); transform: scale(1.15); }
-.win { position: absolute; left: 6%; top: 11%; width: 64%; height: 80%; background: var(--win); border-radius: .9em; border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.08); overflow: hidden; transition: opacity .5s, transform .5s; }
-.winbar { height: 2.4em; display: flex; align-items: center; gap: .45em; padding: 0 .9em; border-bottom: 1px solid var(--line); }
-.dot { width: .7em; height: .7em; border-radius: 50%; background: var(--line); }
-.url { margin-left: .8em; flex: 1; background: var(--soft); border-radius: .5em; padding: .15em .8em; color: var(--muted); font-size: .8em; white-space: nowrap; overflow: hidden; }
-.article { padding: 1.5em 2em; }
-.article h3 { margin: 0 0 .7em; font-size: 1.35em; letter-spacing: -.01em; }
-.article p { margin: 0 0 .9em; color: var(--muted); line-height: 1.55; }
-.article p.target { color: var(--ink); position: relative; }
-.bar { height: .7em; border-radius: .35em; background: var(--soft); margin: 0 0 .6em; }
-.selbox { position: absolute; border: 2px dashed var(--accent); background: var(--sel); border-radius: .3em; opacity: 0; pointer-events: none; }
-.cursor { position: absolute; width: 1.3em; height: 1.3em; left: 20%; top: 30%; opacity: 0; z-index: 5; transition: left .7s cubic-bezier(.4,.1,.2,1), top .7s cubic-bezier(.4,.1,.2,1), opacity .3s; }
-.cursor::before, .cursor::after { content: ""; position: absolute; background: var(--ink); }
-.cursor::before { left: 50%; top: 0; width: 1.5px; height: 100%; }
-.cursor::after { top: 50%; left: 0; height: 1.5px; width: 100%; }
-.keys { position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%) scale(.9); display: flex; gap: .4em; opacity: 0; transition: opacity .25s, transform .25s; z-index: 6; }
-.keys kbd { font: 600 1.5em -apple-system, sans-serif; background: var(--ink); color: var(--bg); border-radius: .35em; padding: .25em .55em; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-.screen.s-keys .keys { opacity: 1; transform: translate(-50%,-50%) scale(1); }
-/* The floating dot, as in the app: the plane flies off when a capture starts and lands with a ring once it is handed off. */
-.fdot { position: absolute; right: 2.2%; top: 36%; width: 3.3em; height: 3.3em; z-index: 9; filter: drop-shadow(0 .15em .3em rgba(0,0,0,.35)); }
-.fdot svg { width: 100%; height: 100%; overflow: visible; }
-.fdot .plane, .fdot .ring, .fdot .trail { transform-box: fill-box; transform-origin: center; }
-.fdot .plane { transition: transform .55s cubic-bezier(.55,-.35,.75,.45), opacity .55s ease-in; }
-.fdot.away .plane { transform: translate(40%, -330%) rotate(30deg) scale(1.5); opacity: 0; }
-.fdot .trail { opacity: 0; }
-.fdot.away .trail { animation: fdot-trail .9s ease-out; }
-.fdot.land .plane { animation: fdot-land .5s ease-out; }
-.fdot .ring { opacity: 0; }
-.fdot.land .ring { animation: fdot-ring .65s ease-out .35s; }
-@keyframes fdot-trail { 0%, 20% { opacity: 0; } 45% { opacity: .9; } 100% { opacity: 0; } }
-@keyframes fdot-land { from { transform: translate(-160%, 170%) rotate(15deg) scale(1.4); opacity: 0; } 70% { opacity: 1; } to { transform: none; opacity: 1; } }
-@keyframes fdot-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .fdot .plane { transition: none; } .fdot.away .trail, .fdot.land .plane, .fdot.land .ring { animation: none; } }
-
-.card { position: absolute; right: 2.5%; bottom: 4%; width: 37%; background: var(--panel); border: 1px solid var(--line); border-radius: .9em; box-shadow: 0 12px 34px rgba(0,0,0,.22); padding: .8em 1em 1em; opacity: 0; transform: translateY(1.2em); transition: opacity .35s, transform .35s; z-index: 7; }
-.screen.s-card .card, .screen.s-note .card { opacity: 1; transform: none; }
-.card .hd { display: flex; justify-content: space-between; color: var(--muted); font-size: .72em; margin-bottom: .35em; }
-.card .hd span:last-child { background: var(--soft); border-radius: 1em; padding: 0 .7em; }
-.card .first { font-weight: 600; font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: .55em; }
-.card .note { border: 2px solid var(--accent); border-radius: .5em; padding: .4em .6em; font-size: .85em; min-height: 2.3em; display: flex; align-items: center; gap: .5em; }
-.card .note .ph { color: var(--muted); }
-.card .acts { display: flex; gap: .3em; margin-top: .55em; font-size: .75em; }
-.card .acts i { flex: 1; }
-.card .acts > span { background: var(--soft); border: 1px solid var(--line); border-radius: .45em; padding: .15em .7em; }
-.card .acts .pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); transition: transform .15s; }
-.card .acts .pri.press { transform: scale(.92); }
 .wave { display: none; gap: .16em; align-items: center; height: 1em; }
 .wave i { width: .18em; background: var(--accent); border-radius: .1em; height: 30%; animation: wave .7s ease-in-out infinite; }
 .wave i:nth-child(2) { animation-delay: .1s } .wave i:nth-child(3) { animation-delay: .2s } .wave i:nth-child(4) { animation-delay: .3s }
 @keyframes wave { 50% { height: 100%; } }
-.screen.s-speak .wave { display: flex; }
-.caret { display: inline-block; width: 1.5px; height: 1.1em; background: var(--accent); vertical-align: -.15em; animation: blink 1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-
-.term { position: absolute; left: 6%; top: 11%; width: 88%; height: 80%; background: var(--term); color: var(--term-ink); border-radius: .9em; box-shadow: 0 12px 34px rgba(0,0,0,.3); padding: 1.3em 1.6em; font: .92em/1.6 "SF Mono", ui-monospace, Menlo, monospace; opacity: 0; transform: translateY(1.5em) scale(.98); transition: opacity .45s, transform .45s; z-index: 8; overflow: hidden; }
-.screen.s-agent .term { opacity: 1; transform: none; }
-.screen.s-agent .win { opacity: .0; transform: scale(.97); }
-.term .who { color: #8f887b; font-size: .8em; margin-bottom: .2em; }
-.term .you { background: rgba(255,255,255,.07); border-radius: .5em; padding: .5em .8em; margin-bottom: 1em; min-height: 2.6em; overflow-wrap: anywhere; }
-.term .ag div { opacity: 0; transform: translateY(.3em); transition: opacity .35s, transform .35s; margin-bottom: .25em; }
-.term .ag div.on { opacity: 1; transform: none; }
-.term .ok { color: #8fd19e; } .term .hl { color: #f0a877; }
-.pastekey { position: absolute; right: 4%; top: 6%; opacity: 0; transition: opacity .25s; }
-.pastekey kbd { font: 600 1.1em -apple-system, sans-serif; background: var(--term-ink); color: var(--term); border-radius: .3em; padding: .2em .5em; margin-left: .25em; }
-.screen.s-paste .pastekey { opacity: 1; }
-
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 0; }
-.step { text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--panel); color: var(--muted); font-size: 15px; transition: border-color .3s, color .3s; }
-.step b { display: block; color: var(--ink); font-size: 16px; }
-.step.on { border-color: var(--accent); color: var(--ink); }
-.step .n { color: var(--accent); font-weight: 700; margin-right: 6px; }
-.note-small { text-align: center; color: var(--muted); font-size: 13px; margin-top: 10px; }
-
+/* ---------- try it ---------- */
+.try { margin: 26px 0 0; }
+.try h2 { text-align: center; margin-bottom: 6px; }
+.try .sub { text-align: center; margin-left: auto; margin-right: auto; }
+.try iframe { display: block; width: 100%; height: 920px; border: 0; border-radius: 16px; background: #faf8f4; }
+@media (prefers-color-scheme: dark) { .try iframe { box-shadow: 0 0 0 14px #faf8f4; border-radius: 4px; } }
 
 /* feature pictures */
 .viz { height: 96px; border-radius: 10px; background: var(--soft); margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 14px; overflow: hidden; font-size: 13px; color: var(--muted); }
@@ -202,8 +135,8 @@ td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--lin
 th { color: var(--muted); font-weight: 600; font-size: 13px; }
 footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align: center; }
 [data-lang="zh"] .en, [data-lang="en"] .zh { display: none !important; }
-@media (max-width: 760px) { .values { grid-template-columns: 1fr 1fr; } .grid, .two, .steps, .ways { grid-template-columns: 1fr; } .hero { padding-top: 24px; } }
-@media (prefers-reduced-motion: reduce) { .wave i, .caret { animation: none; } }
+@media (max-width: 760px) { .values { grid-template-columns: 1fr 1fr; } .grid, .two, .ways { grid-template-columns: 1fr; } .hero { padding-top: 24px; } }
+@media (prefers-reduced-motion: reduce) { .wave i { animation: none; } }
 </style>
 </head>
 <body data-lang="en">
@@ -220,10 +153,10 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
   </header>
 
   <div class="hero">
-    <h1><span class="en">Box it, add a note,<br><em>hand it to your AI agent.</em></span><span class="zh">框一下，说一句，<br><em>交给你的 AI agent。</em></span></h1>
+    <h1><span class="en">Box it, add a note,<br><em>hand it to any AI.</em></span><span class="zh">框一下，说一句，<br><em>交给任意 AI。</em></span></h1>
     <p class="lede">
-      <span class="en">A macOS menu-bar app: whatever you box on screen reaches your agent with its text, screenshot, source link and your note, in one paste or fetched by the agent itself.</span>
-      <span class="zh">一个 macOS 菜单栏小工具：屏幕上框住的内容，连同文字、截图、来源链接和你的批注，一次粘贴交给 agent，或让 agent 自己来取。</span>
+      <span class="en">No more screenshot, paste, then typing where it came from, and no more switching windows. Box any part of your screen, add a note, and paste it all into any AI chat, or hand it to Claude Code or Codex, which can also fetch it themselves.</span>
+      <span class="zh">不用再截图、粘贴，再打字解释这是从哪来的，也不用来回切窗口。屏幕上框一下、写句批注，就能一次贴进任意 AI 聊天框，或交给 Claude Code、Codex，它们也能自己来取。</span>
     </p>
     <div class="cta">
       <!-- The download buttons (here and after the FAQ) get their link and version from RELEASE in the script at the bottom. -->
@@ -235,67 +168,20 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       <span><span class="en">MIT open source</span><span class="zh">MIT 开源</span></span>
       <span><span class="en">Runs on this Mac</span><span class="zh">只在本机运行</span></span>
       <span>macOS 13+</span>
-      <a href="#install" class="warn"><span class="en">Not notarized: first-launch steps ↓</span><span class="zh">未经苹果公证：首次打开步骤 ↓</span></a>
     </div>
   </div>
 
-  <p class="demo-label"><span class="en"><kbd>⌃⌥B</kbd> · box → note → your agent</span><span class="zh"><kbd>⌃⌥B</kbd> · 框选 → 批注 → 交给 agent</span></p>
-  <div class="demo" aria-label="Animated demo">
-    <div class="screen" id="screen">
-      <div class="menubar"><span>12:30</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 8h-4v4M4.5 16v4h4M12.5 20h4v-4"/><path d="M22.240 2.700 11.768 6.676l3.920 1.736 1.736 3.920Z" fill="currentColor" stroke="none"/></svg>
-      </div>
-      <div class="win">
-        <div class="winbar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">example.com/essays/attention</div></div>
-        <div class="article">
-          <h3><span class="en">Where attention goes</span><span class="zh">注意力去了哪里</span></h3>
-          <div class="bar" style="width:92%"></div><div class="bar" style="width:78%"></div>
-          <p class="target" id="target"><span class="en">What you read shapes what you can ask. The hard part is not finding a passage — it is carrying it, with its context, to where the thinking happens.</span><span class="zh">你读到什么，决定了你能问出什么。难的不是找到那段话，而是把它连同上下文，带到真正思考的地方去。</span></p>
-          <div class="bar" style="width:88%"></div><div class="bar" style="width:95%"></div><div class="bar" style="width:60%"></div>
-          <div class="bar" style="width:90%"></div><div class="bar" style="width:72%"></div>
-        </div>
-      </div>
-      <div class="selbox" id="sel"></div>
-      <div class="cursor" id="cursor"></div>
-      <div class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>B</kbd></div>
-      <div class="fdot" id="fdot" aria-hidden="true"><svg viewBox="0 0 1024 1024">
-        <circle class="ring" cx="512" cy="512" r="500" fill="none" stroke="#f08a52" stroke-width="28"/>
-        <circle cx="512" cy="512" r="500" fill="#1b1a18" stroke="rgba(255,255,255,.22)" stroke-width="14"/>
-        <g transform="translate(512 512) scale(.772) translate(-475 -535)">
-          <path class="trail" d="M760 300 Q 900 0 960 -620" fill="none" stroke="#f08a52" stroke-width="22" stroke-linecap="round" stroke-dasharray="20 60"/>
-          <path d="M345,330 L215,330 L215,460 M345,810 L215,810 L215,680 M565,810 L695,810 L695,680" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
-          <g class="plane"><g transform="translate(395,120) scale(21)"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></g></g>
-        </g>
-      </svg></div>
-      <div class="card">
-        <div class="hd"><span><span class="en">New tray · Where attention goes</span><span class="zh">新开一盘 · 注意力去了哪里</span></span><span>✕</span></div>
-        <div class="first" id="first"></div>
-        <div class="note"><span class="wave"><i></i><i></i><i></i><i></i></span><span id="note"></span></div>
-        <div class="acts"><span><span class="en">Copy</span><span class="zh">复制</span></span><i></i><span class="pri" id="hand"><span class="en">Hand to AI</span><span class="zh">交给 AI</span></span><span>▾</span></div>
-      </div>
-      <div class="term">
-        <div class="pastekey"><kbd>⌘</kbd><kbd>V</kbd></div>
-        <div class="who"><span class="en">You → Claude Code</span><span class="zh">你 → Claude Code</span></div>
-        <div class="you"><span id="paste"></span><span class="caret"></span></div>
-        <div class="who"><span class="en">Agent</span><span class="zh">Agent</span></div>
-        <div class="ag" id="agent"></div>
-      </div>
-    </div>
-    <div class="steps">
-      <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌃⌥B, drag over the passage.</span><span class="zh">按 ⌃⌥B，拖过那段内容。</span></div>
-      <div class="step" data-step="2"><b><span class="n">2</span><span class="en">Add a note</span><span class="zh">加一句批注</span></b><span class="en">Buttons appear next to the box. Type or dictate a note, or pick one from ▾.</span><span class="zh">框旁边弹出按钮。打字或语音输入批注，或从 ▾ 里选一个。</span></div>
-      <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Hand it over</span><span class="zh">交出去</span></b><span class="en">Paste the line on your clipboard, or let the agent fetch the tray. Connect Claude Code, the Claude desktop app, Codex or Cursor from the menu in one click. For ChatGPT or Claude in a browser, “Copy whole tray” pastes the text and screenshots at once.</span><span class="zh">粘贴剪贴板里那一行，或让 agent 自己来取。在菜单里一键连接 Claude Code、Claude 桌面版、Codex 或 Cursor。用浏览器里的 ChatGPT 或 Claude，选“复制整盘（文字＋截图）”，文字和截图一次贴进去。</span></div>
-    </div>
-    <div class="note-small"><span class="en">Animated illustration of the real flow.</span><span class="zh">动画示意，流程与真实使用一致。</span></div>
-  </div>
-
-  <p class="side"><span class="en">Just need the words? <kbd>⌃⌥C</kbd> copies the text of any box, ready to paste anywhere. No tray, no card.</span><span class="zh">只要文字？<kbd>⌃⌥C</kbd> 框一下就把文字放进剪贴板，粘贴到哪里都行，不进收集盘，也不弹卡片。</span></p>
+  <section class="try" aria-labelledby="try-h">
+    <h2 id="try-h"><span class="en">Try it yourself</span><span class="zh">自己试试</span></h2>
+    <p class="sub"><span class="en">Pick a task, box a paragraph, then send the tray to an AI chat or to Claude Code. A live demo in English.</span><span class="zh">选一个任务，框一段内容，再把托盘交给 AI 聊天框或 Claude Code。互动演示为英文。</span></p>
+    <iframe id="try-frame" src="try.html" title="Interactive TossOver demo"></iframe>
+  </section>
 
   <div class="values">
     <div><b><span class="en">Free</span><span class="zh">免费</span></b><p><span class="en">No account, no paid tier, no trial.</span><span class="zh">不用注册，没有付费版，也没有试用期。</span></p></div>
     <div><b><span class="en">Open source</span><span class="zh">开源</span></b><p><span class="en">MIT license; read or build the code on GitHub.</span><span class="zh">MIT 许可证，代码在 GitHub 上，可以自己读、自己编译。</span></p></div>
     <div><b><span class="en">Stays on this Mac</span><span class="zh">只留在本机</span></b><p><span class="en">Text is read on your Mac, and the app makes no network connection.</span><span class="zh">文字在本机识别，应用不联网。</span></p></div>
-    <div><b><span class="en">Works with your agent</span><span class="zh">接上你的 agent</span></b><p><span class="en">Claude Code, the Claude desktop app, Codex, Cursor in one click, or paste text and screenshots into any web chat.</span><span class="zh">一键连接 Claude Code、Claude 桌面版、Codex、Cursor，也能把文字和截图一起贴进网页版聊天。</span></p></div>
+    <div><b><span class="en">Works with any AI</span><span class="zh">交给任意 AI</span></b><p><span class="en">Paste text and screenshots into any AI chat, or connect Claude Code, the Claude desktop app, Codex or Cursor in one click.</span><span class="zh">把文字和截图一起贴进任意 AI 聊天框，或一键连接 Claude Code、Claude 桌面版、Codex、Cursor。</span></p></div>
   </div>
 
   <section>
@@ -331,7 +217,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
           <div class="v-tray"><div class="v-item">1</div><div class="v-item">2</div><div class="v-item">3</div><div class="v-item ghost-item">+</div></div>
         </div>
         <h3><span class="en">One tray, many captures</span><span class="zh">一盘装多段</span></h3>
-        <p><span class="en">Box pieces from as many windows as you like: they all go into one tray, also after you hand it to AI. Once you copy the whole tray out for a web chat, the next capture starts a new one. <kbd>⌃⌥N</kbd> starts a new tray and copies the previous one, ready to paste.</span><span class="zh">从几个窗口截都行，都进同一盘，交给 AI 以后也接着放；用“复制整盘（文字＋截图）”整盘复制出去以后，下次截取自动开新盘。按 <kbd>⌃⌥N</kbd> 新开一盘，上一盘自动复制好，直接贴给 AI。</span></p>
+        <p><span class="en">Box from any window with <kbd>⌃⌥B</kbd>: it all goes into one tray, also after you hand it to AI. <kbd>⌃⌥V</kbd> pastes the whole tray into an AI chat, text first, then each screenshot; the next capture then starts a new tray. <kbd>⌃⌥N</kbd> starts a new tray and copies the previous one, ready to paste.</span><span class="zh">用 <kbd>⌃⌥B</kbd> 从任何窗口框选，都进同一盘，交给 AI 以后也接着放。<kbd>⌃⌥V</kbd> 把整盘贴进 AI 聊天框：先文字，再一张张截图；之后下次框选自动开新盘。按 <kbd>⌃⌥N</kbd> 新开一盘，上一盘自动复制好，直接贴给 AI。</span></p>
       </div>
       <div class="feat">
         <div class="viz" aria-hidden="true">
@@ -402,11 +288,11 @@ Note: use this as the opening quote
       </ol>
       <table>
         <tr><th><span class="en">Shortcut</span><span class="zh">快捷键</span></th><th><span class="en">What it does</span><span class="zh">作用</span></th></tr>
-        <tr><td>⌃⌥B</td><td><span class="en">Add to this tray, with a note strip</span><span class="zh">放进这一盘，弹出批注小条</span></td></tr>
         <tr><td>⌃⌥C</td><td><span class="en">Copy text from screen (text only)</span><span class="zh">框选复制文字（只复制文字）</span></td></tr>
+        <tr><td>⌃⌥B</td><td><span class="en">Add to this tray, with a note strip</span><span class="zh">放进这一盘，弹出批注小条</span></td></tr>
         <tr><td>⌃⌥N</td><td><span class="en">New tray (the previous one is copied, ready to paste), then box</span><span class="zh">新开一盘（上一盘复制好，可以贴给 AI），再框选</span></td></tr>
         <tr><td>⌃⌥V</td><td><span class="en">Copy whole tray: with the cursor in a web chat's box, pastes the text and each screenshot (Accessibility on; never presses Return)</span><span class="zh">复制整盘：光标在网页版 AI 输入框里时，文字和截图逐张贴进去（需开辅助功能；不会按回车）</span></td></tr>
-        <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All four can be changed in Settings.</span><span class="zh">四个都可以在“设置”里改。</span></td></tr>
+        <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All four can be changed in Settings. Updating from 0.6? The old ⌘⇧ shortcuts move to these once.</span><span class="zh">四个都可以在“设置”里改。从 0.6 升级时，旧的 ⌘⇧ 快捷键会自动换成这几个。</span></td></tr>
       </table>
     </div>
   </section>
@@ -414,15 +300,15 @@ Note: use this as the opening quote
   <section class="faq">
     <h2><span class="en">Questions</span><span class="zh">常见问题</span></h2>
     <details><summary><span class="en">Is it free?</span><span class="zh">免费吗？</span></summary><p><span class="en">Yes. TossOver is free and open source under the MIT license. There is no account and no paid tier.</span><span class="zh">免费。TossOver 开源，采用 MIT 许可证，不需要账号，也没有付费版。</span></p></details>
-    <details><summary><span class="en">Which permissions does it need?</span><span class="zh">需要哪些权限？</span></summary><p><span class="en">Screen Recording is required, to read the area you box. Automation is asked the first time you capture in a browser, to read the page address. Accessibility is optional, to read the file path of a PDF or document. It does not use the microphone.</span><span class="zh">必须的只有屏幕录制，用来读取你框选的区域。第一次在浏览器里框选时会问“自动化”权限，用来读取网页地址。“辅助功能”是可选的，用来读取 PDF 等文档的文件路径。它不使用麦克风。</span></p></details>
+    <details><summary><span class="en">Which permissions does it need?</span><span class="zh">需要哪些权限？</span></summary><p><span class="en">Screen Recording is required, to read the area you box. Automation is asked the first time you capture in a browser, to read the page address. Accessibility is optional: it reads the file path of a PDF or document, and lets ⌃⌥V paste straight into a chat box. It does not use the microphone.</span><span class="zh">必须的只有屏幕录制，用来读取你框选的区域。第一次在浏览器里框选时会问“自动化”权限，用来读取网页地址。“辅助功能”是可选的，用来读取 PDF 等文档的文件路径，也让 ⌃⌥V 能直接贴进聊天框。它不使用麦克风。</span></p></details>
     <details><summary><span class="en">Does anything leave my Mac?</span><span class="zh">内容会上传吗？</span></summary><p><span class="en">No. Text is read on your Mac by Apple’s built-in recognition, and trays are plain files in ~/TossOver. TossOver makes no network connection. Your content goes to an agent only when you paste it or the agent fetches it.</span><span class="zh">不会。文字由 macOS 自带的识别功能在本机读出，收集盘就是 ~/TossOver 里的普通文件。TossOver 不联网。只有你粘贴出去，或 agent 来取的时候，内容才会交给 agent。</span></p></details>
     <details><summary><span class="en">Where are my trays kept, and are they cleaned up?</span><span class="zh">托盘存在哪儿？会自动清理吗？</span></summary>
       <ul class="en"><li><b>Where:</b> only on your Mac, in ~/TossOver/trays, one folder per tray. tray.md holds the text, next to the screenshots.</li><li><b>After 30 days</b> (default), screenshots go to the Trash. The text stays, so agents can still search it, but charts and tables keep only the recognized text.</li><li><b>After a year</b> (default), the whole tray goes to the Trash, and agents can no longer find it.</li><li><b>Your choice:</b> pick other times or keep everything in Settings → Trays, which says under each choice what you lose.</li><li><b>Safe:</b> the tray in use is never touched, and nothing is deleted outright. Drag things back from the Trash until you empty it.</li></ul>
       <ul class="zh"><li><b>存在哪儿：</b>只在你的 Mac 上，~/TossOver/trays，一盘一个文件夹。文字在 tray.md 里，旁边是截图。</li><li><b>30 天后</b>（默认）：截图移到废纸篓。文字还在，agent 还能搜到，但图表、表格只剩识别出的文字。</li><li><b>一年后</b>（默认）：整盘移到废纸篓，agent 就找不到了。</li><li><b>你来定：</b>在“设置 → 托盘”里可以改时间或全部留着，每个选项下面都写明会失去什么。</li><li><b>不会误删：</b>正在用的这盘不会被清理，也从不直接删除。清空废纸篓之前都能拖回来。</li></ul></details>
     <details><summary><span class="en">Which Macs are supported?</span><span class="zh">支持哪些 Mac？</span></summary><p><span class="en">macOS 13 or later, Apple silicon or Intel. So far it is tested on one Apple silicon Mac. If it fails on yours, please open an issue on GitHub.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。目前只在一台 Apple 芯片的 Mac 上测试过。如果在你的 Mac 上有问题，请到 GitHub 提 issue。</span></p></details>
-    <details><summary><span class="en">How does it reach my agent?</span><span class="zh">怎么交给 agent？</span></summary>
-      <ul class="en"><li><b>Paste.</b> After each capture the clipboard holds one line with the tray’s path. Paste it into Claude Code, Codex, Cursor or any agent that can read files.</li><li><b>Web chats.</b> For ChatGPT or Claude in a browser, or the Claude desktop app, choose “Copy whole tray”: one paste brings the text and the screenshots, stitched into one image.</li><li><b>Connect once.</b> Choose “Connect to an agent…” in the menu. TossOver first shows what it will change in Claude Code, the Claude desktop app, Codex or Cursor. After you confirm, the agent fetches the latest tray itself and can search older ones.</li></ul>
-      <ul class="zh"><li><b>粘贴。</b>每次框选后，剪贴板里是一行带托盘路径的话。粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。</li><li><b>网页版聊天。</b>用浏览器里的 ChatGPT、Claude 或 Claude 桌面版时，选“复制整盘（文字＋截图）”：粘贴一次，文字和截图（拼成一张图）都进去。</li><li><b>连接一次。</b>在菜单里选“连接 › 连接 Agent…”。TossOver 先告诉你会改 Claude Code、Claude 桌面版、Codex 或 Cursor 的哪里，你确认后，agent 就能自己来取最新的一盘，也能搜索以前的盘。</li></ul></details>
+    <details><summary><span class="en">How does it reach my AI?</span><span class="zh">怎么交给 AI？</span></summary>
+      <ul class="en"><li><b>Paste.</b> After each capture the clipboard holds one line with the tray’s path. Paste it into Claude Code, Codex, Cursor or any agent that can read files.</li><li><b>Any AI chat.</b> Click in the ChatGPT or Claude message box and press ⌃⌥V. TossOver pastes the tray’s text, then each screenshot, and never presses Return. Without Accessibility, it copies the text and the screenshots stitched into one image, for one paste.</li><li><b>Connect once.</b> Choose Connect › Agent… in the menu. TossOver first shows what it will change in Claude Code, the Claude desktop app, Codex or Cursor. After you confirm, the agent fetches the latest tray itself and can search older ones.</li></ul>
+      <ul class="zh"><li><b>粘贴。</b>每次框选后，剪贴板里是一行带托盘路径的话。粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。</li><li><b>任意 AI 聊天框。</b>点进 ChatGPT 或 Claude 的输入框，按 ⌃⌥V。TossOver 先贴文字，再一张张贴截图，从不替你按回车。没开辅助功能时，会把文字和拼成一张的截图复制好，粘贴一次就行。</li><li><b>连接一次。</b>在菜单里选“连接 › 连接 Agent…”。TossOver 先告诉你会改 Claude Code、Claude 桌面版、Codex 或 Cursor 的哪里，你确认后，agent 就能自己来取最新的一盘，也能搜索以前的盘。</li></ul></details>
   </section>
 
   <section class="again">
@@ -438,95 +324,24 @@ Note: use this as the opening quote
 
 <script>
 (function () {
-  var body = document.body, screen = document.getElementById('screen');
+  var body = document.body;
   // Bump these for a new release: every download link and button label on the page follows.
   var RELEASE = { version: '0.7.0', size: '1.0 MB' };
   document.querySelectorAll('a.dl').forEach(function (a) {
     a.href = 'https://github.com/kcaseymei/tossover/releases/download/v' + RELEASE.version + '/TossOver-' + RELEASE.version + '.zip';
   });
   document.querySelectorAll('.dl-info').forEach(function (e) { e.textContent = 'v' + RELEASE.version + ' · ' + RELEASE.size + ' · macOS 13+'; });
-  var T = {
-    en: { first: 'What you read shapes what you can ask. The hard part is not…', ph: 'Note: type or dictate; Return saves it, keep collecting',
-          note: 'use this as the opening quote',
-          paste: 'Please read this tray, and look at each item’s screenshot too: ~/TossOver/trays/2026-12-07 · Where attention goes/tray.md',
-          agent: ['<span class="ok">✓</span> Read tray.md — 1 item, 1 screenshot', 'Source: <span class="hl">example.com/essays/attention</span>', 'Your note: “use this as the opening quote”', 'Here is a draft opening built around that passage…'],
-          btn: '中文' },
-    zh: { first: '你读到什么，决定了你能问出什么。难的不是找到那段话…', ph: '批注：打字或语音输入；回车保存，接着收集',
-          note: '用这句做开头引语',
-          paste: '请读这个材料盘，里面每段材料的截图路径也一并看一下：~/TossOver/trays/2026-12-07 · 注意力去了哪里/tray.md',
-          agent: ['<span class="ok">✓</span> 已读 tray.md：1 段材料，1 张截图', '来源：<span class="hl">example.com/essays/attention</span>', '你的批注：“用这句做开头引语”', '下面是围绕这段话写的开头草稿…'],
-          btn: 'English' }
-  };
   var lang = (navigator.language || 'en').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
   try { lang = localStorage.getItem('lang') || lang; } catch (e) {}
-  var timers = [], run = 0;
-  var $ = function (id) { return document.getElementById(id); };
-  function later(ms, fn) { var r = run; timers.push(setTimeout(function () { if (r === run) fn(); }, ms)); }
-  function state() { screen.className = 'screen ' + Array.prototype.slice.call(arguments).join(' '); }
-  function step(n) { document.querySelectorAll('.step').forEach(function (s) { s.classList.toggle('on', +s.dataset.step === n); }); }
-  function type(el, text, speed, done) {
-    var i = 0, r = run;
-    (function tick() { if (r !== run) return; el.textContent = text.slice(0, i); if (i++ < text.length) setTimeout(tick, speed); else if (done) done(); })();
-  }
-  function rectOf(el) {
-    var a = el.getBoundingClientRect(), s = screen.getBoundingClientRect();
-    return { l: (a.left - s.left) / s.width * 100, t: (a.top - s.top) / s.height * 100, w: a.width / s.width * 100, h: a.height / s.height * 100 };
-  }
-  function play() {
-    run++; timers.forEach(clearTimeout); timers = [];
-    var t = T[lang], sel = $('sel'), cur = $('cursor');
-    $('first').textContent = t.first;
-    $('note').innerHTML = '<span class="ph">' + t.ph + '</span>';
-    $('paste').textContent = ''; $('agent').innerHTML = '';
-    sel.style.transition = 'none'; sel.style.opacity = 0; cur.style.opacity = 0;
-    state(); step(1);
-    var dot = $('fdot'); dot.className = 'fdot';
-    var r = rectOf($('target')), pad = 1;
-    // 1. shortcut, then drag a box over the passage
-    later(600, function () { state('s-keys'); dot.className = 'fdot away'; });
-    later(1500, function () {
-      state();
-      cur.style.transition = 'none'; cur.style.left = (r.l - pad - 1) + '%'; cur.style.top = (r.t - pad - 1.5) + '%'; cur.style.opacity = 1;
-      sel.style.left = (r.l - pad) + '%'; sel.style.top = (r.t - pad) + '%'; sel.style.width = '0%'; sel.style.height = '0%'; sel.style.opacity = 1;
-    });
-    later(1750, function () {
-      var d = 'cubic-bezier(.4,.1,.2,1)';
-      cur.style.transition = 'left 1s ' + d + ', top 1s ' + d;
-      sel.style.transition = 'width 1s ' + d + ', height 1s ' + d + ', opacity .3s';
-      cur.style.left = (r.l + r.w + pad - 1) + '%'; cur.style.top = (r.t + r.h + pad - 1.5) + '%';
-      sel.style.width = (r.w + 2 * pad) + '%'; sel.style.height = (r.h + 2 * pad) + '%';
-    });
-    // 2. the card, a dictated note
-    later(3100, function () {
-      // The strip appears next to the box: below it, or above it when there is no room (same rule as the app).
-      var card = document.querySelector('.card');
-      var h = card.offsetHeight / screen.offsetHeight * 100, w = card.offsetWidth / screen.offsetWidth * 100;
-      var below = r.t + r.h + pad + 2, above = r.t - pad - 2 - h;
-      card.style.right = 'auto'; card.style.bottom = 'auto';
-      card.style.left = Math.min(Math.max(r.l - pad, 2), 98 - w) + '%';
-      card.style.top = (below + h <= 97 ? below : above >= 3 ? above : 97 - h) + '%';
-      cur.style.opacity = 0; sel.style.opacity = 0; state('s-card'); step(2);
-    });
-    later(4100, function () { state('s-card', 's-speak'); $('note').textContent = ''; });
-    later(5600, function () { state('s-card'); type($('note'), t.note, 28); });
-    // 3. paste into the agent
-    later(7300, function () { $('hand').classList.add('press'); });
-    later(7600, function () { $('hand').classList.remove('press'); state('s-agent', 's-paste'); step(3); dot.className = 'fdot land'; });
-    later(8300, function () { $('paste').textContent = t.paste; });
-    later(9000, function () { state('s-agent'); });
-    t.agent.forEach(function (line, i) {
-      later(9300 + i * 650, function () {
-        var d = document.createElement('div'); d.innerHTML = line; $('agent').appendChild(d);
-        requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add('on'); }); });
-      });
-    });
-    later(14500, play);
-  }
+  var frame = document.getElementById('try-frame');
+  window.addEventListener('message', function (e) {
+    if (!frame || e.source !== frame.contentWindow || !e.data || typeof e.data.tossoverTryHeight !== 'number') return;
+    frame.style.height = Math.max(400, Math.min(4000, e.data.tossoverTryHeight)) + 'px';
+  });
   function setLang(l) {
     lang = l; body.dataset.lang = l; document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
     document.querySelectorAll('#lang button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.l === l ? 'true' : 'false'); });
     try { localStorage.setItem('lang', l); } catch (e) {}
-    play();
   }
   document.querySelectorAll('#lang button').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.l !== lang) setLang(b.dataset.l); }); });
   setLang(lang);
