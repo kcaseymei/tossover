@@ -1243,6 +1243,42 @@
   .strip-actions button { flex: 1 1 auto; min-width: 0; padding: 0 7px; font-size: 13px; gap: 5px; }
   .strip-actions .copy-text { border-color: #ddd6ca; }
   @media (max-width: 380px) { .strip-actions kbd { display: none; } }
+
+  /* Compact layout: the mode strip replaces the step tabs, and the whole demo fits one laptop screen. */
+  .step-row { margin-top: 14px; flex-wrap: nowrap; }
+  .modes { list-style: none; margin: 0; padding: 4px; display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; border-radius: 999px; background: rgba(29,27,24,.05); }
+  .modes::-webkit-scrollbar { display: none; }
+  .modes button { flex: 0 0 auto; height: auto; width: auto; display: inline-flex; flex-direction: row; align-items: center; gap: 7px; padding: 7px 13px; border: 0; border-radius: 999px; background: transparent; font-size: 13.5px; font-weight: 600; color: #3f3a34; white-space: nowrap; box-shadow: none; transform: none; }
+  .modes button:hover { background: rgba(255,255,255,.7); transform: none; box-shadow: none; border-color: transparent; }
+  .modes button.is-on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(72,44,20,.08), 0 6px 16px rgba(72,44,20,.06); border-color: transparent; }
+  .modes kbd { font-size: 11.5px; font-weight: 600; }
+  .modes .k-word { font-weight: 500; color: var(--muted); }
+  .hint { margin-top: 10px; }
+  .stage { margin-top: 10px; }
+  @media (min-width: 861px) {
+    .stage { height: 540px; }
+    .windows, .win { min-height: 0; }
+    .win { overflow: hidden; }
+    .side { min-height: 0; gap: 10px; }
+    .tray { padding: 12px 14px; display: flex; flex-direction: column; min-height: 0; flex: 0 0 auto; }
+    .tray-body { padding-top: 8px; flex: 1 1 auto; min-height: 0; max-height: 118px; overflow-y: auto; scrollbar-width: thin; }
+    .tray-list { max-height: none; overflow: visible; }
+    .tray-item + .tray-item { margin-top: 10px; padding-top: 10px; }
+    .tray-send { margin-top: 10px; gap: 5px; }
+    .tray-send .tray-hand { min-height: 36px; }
+    .tray-agent { min-height: 32px; }
+    .tray-new { margin-top: 5px; padding: 8px 12px; }
+    .dest { flex: 1 1 auto; min-height: 150px; display: flex; flex-direction: column; }
+    .dest > .chat, .dest > .term { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .dest > [hidden] { display: none !important; }
+    .chat-body, .term-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+    .chat-body { padding: 8px 10px; }
+    .chat .titlebar, .term .titlebar { padding-top: 6px; padding-bottom: 6px; }
+  }
+  @media (max-width: 860px) {
+    .step-row { flex-wrap: wrap; }
+    .modes { flex-basis: 100%; }
+  }
 </style>
 </head>
 <body>
@@ -1257,7 +1293,7 @@
     </div>
   </div>
   <div class="step-row">
-    <div class="stepper" id="steps" role="tablist" aria-label="Steps" data-step="1">
+    <div class="stepper" id="steps" role="tablist" aria-label="Steps" data-step="1" hidden>
       <span class="pill" aria-hidden="true"></span>
       <button type="button" role="tab" id="tab-1" aria-selected="true" aria-controls="stage" data-step="1">
         <span class="n">1</span> Box windows
@@ -1268,6 +1304,13 @@
       <button type="button" role="tab" id="tab-3" aria-selected="false" tabindex="-1" aria-controls="stage" data-step="3">
         <span class="n">3</span> Send to AI
       </button>
+    </div>
+    <div class="modes" id="modes" role="group" aria-label="Four shortcuts and one hand-off">
+      <button type="button" data-mode="c" data-desc="Copy text: box something and get just the words, pasted as text you can edit."><kbd>⌃⌥C</kbd>Copy text</button>
+      <button type="button" data-mode="b" data-desc="Add to this tray: box from any app, add a note; it all collects in one tray."><kbd>⌃⌥B</kbd>Add to tray</button>
+      <button type="button" data-mode="n" data-desc="New tray: next question, new tray. The last one stays under Recent trays."><kbd>⌃⌥N</kbd>New tray</button>
+      <button type="button" data-mode="v" data-desc="Copy whole tray: notes and screenshots go into any AI chat, text first, then each image. Nothing is sent."><kbd>⌃⌥V</kbd>Copy whole tray</button>
+      <button type="button" data-mode="h" data-desc="Hand to AI: using Claude Code or Codex? One line hands over the whole tray."><kbd class="k-word">Menu</kbd>Hand to AI</button>
     </div>
     <div class="demo-actions">
       <button type="button" class="reset" id="new-tray" aria-keyshortcuts="Control+Alt+N">New tray <kbd aria-hidden="true">⌃⌥N</kbd></button>
@@ -1472,10 +1515,6 @@ Traceback (most recent call last):
       </div>
 
       <div class="dest" id="dest" data-dest="chat">
-      <div class="dest-tabs" role="tablist" aria-label="Where it goes">
-        <button type="button" role="tab" id="dest-chat" aria-selected="true" aria-controls="chat" data-dest="chat">Any AI chat</button>
-        <button type="button" role="tab" id="dest-agent" aria-selected="false" tabindex="-1" aria-controls="term" data-dest="agent">Claude Code · Codex</button>
-      </div>
       <section class="chat" id="chat" role="tabpanel" aria-labelledby="dest-chat">
         <div class="titlebar">
           <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -1509,13 +1548,7 @@ Traceback (most recent call last):
     </div>
   </div>
 
-  <ul class="modes" id="modes" aria-label="Four shortcuts and one hand-off">
-    <li><button type="button" data-mode="c"><kbd>⌃⌥C</kbd><b>Copy text from screen</b><span>Just the words, ready to edit</span></button></li>
-    <li><button type="button" data-mode="b"><kbd>⌃⌥B</kbd><b>Add to this tray</b><span>Annotate from any app, pack it in one tray</span></button></li>
-    <li><button type="button" data-mode="n"><kbd>⌃⌥N</kbd><b>New tray</b><span>Next question? New tray</span></button></li>
-    <li><button type="button" data-mode="v"><kbd>⌃⌥V</kbd><b>Copy whole tray</b><span>Notes and screenshots into any AI chat</span></button></li>
-    <li><button type="button" data-mode="h"><kbd class="k-word">Menu</kbd><b>Hand to AI</b><span>Using Claude Code or Codex? One line</span></button></li>
-  </ul>
+
 
 
   <form class="strip" id="strip" hidden>
@@ -1642,8 +1675,16 @@ Traceback (most recent call last):
     atts.replaceChildren();
     chatWait.hidden = false;
   }
+  var modeDesc = "";
   function markMode(m) {
-    document.querySelectorAll("#modes button").forEach(function (b) { b.classList.toggle("is-on", b.dataset.mode === m); });
+    modeDesc = "";
+    document.querySelectorAll("#modes button").forEach(function (b) {
+      var on = b.dataset.mode === m;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (on) modeDesc = b.dataset.desc || "";
+    });
+    refreshHint();
   }
   var handedTag = document.getElementById("handed-tag");
   var savedFlag = document.getElementById("saved-flag");
@@ -1837,6 +1878,11 @@ Traceback (most recent call last):
   }
 
   function refreshHint() {
+    if (typeof modeDesc === "string" && modeDesc) {
+      hintText.textContent = modeDesc;
+      miniBox.hidden = true;
+      return;
+    }
     if (step === 1) {
       hintText.textContent = usesTap() ? "Tap a paragraph" : "Drag over a paragraph";
       miniBox.hidden = false;
@@ -3084,7 +3130,7 @@ Traceback (most recent call last):
 
   document.getElementById("strip-add").addEventListener("click", function () { markMode("b"); commit({ fly: true }); });
   trayCopy.addEventListener("click", copyWholeTray);
-  destBox.querySelector(".dest-tabs").addEventListener("click", function (e) {
+  (destBox.querySelector(".dest-tabs") || document.createElement("div")).addEventListener("click", function (e) {
     var b = e.target.closest("[data-dest]");
     if (!b || b.dataset.dest === dest) return;
     cancelMotions();

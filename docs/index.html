@@ -51,7 +51,10 @@ header.top { display: flex; align-items: center; justify-content: space-between;
 .hero { padding: 44px 0 26px; text-align: center; }
 h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 18px; font-weight: 750; }
 h1 em { font-style: normal; color: var(--accent); }
-.lede { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 660px; margin: 0 auto 26px; }
+.lede { list-style: none; padding: 0; font-size: clamp(16px, 2vw, 18px); line-height: 1.5; color: var(--muted); max-width: 780px; width: fit-content; margin: 0 auto 26px; text-align: left; display: grid; gap: 6px; }
+.lede li { position: relative; padding-left: 20px; }
+.lede li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.lede b { color: var(--ink); font-weight: 650; }
 .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .btn { display: inline-block; padding: 12px 22px; border-radius: 12px; font-weight: 600; text-decoration: none; font-size: 16px; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); }
@@ -78,6 +81,20 @@ h1 em { font-style: normal; color: var(--accent); }
 .wave i { width: .18em; background: var(--accent); border-radius: .1em; height: 30%; animation: wave .7s ease-in-out infinite; }
 .wave i:nth-child(2) { animation-delay: .1s } .wave i:nth-child(3) { animation-delay: .2s } .wave i:nth-child(4) { animation-delay: .3s }
 @keyframes wave { 50% { height: 100%; } }
+/* ---------- watch ---------- */
+.watch { margin: 26px 0 0; }
+.watch h2 { text-align: center; margin-bottom: 14px; }
+.vid { position: relative; max-width: 1000px; margin: 0 auto; border-radius: 16px; overflow: hidden; background: #000; box-shadow: var(--shadow); aspect-ratio: 16 / 9; }
+.vid video { display: block; width: 100%; height: 100%; cursor: pointer; }
+.vid-btn { position: absolute; right: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 7px 13px 7px 10px; background: rgba(20,18,16,.72); color: #fff; font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.vid-btn:hover { background: rgba(20,18,16,.88); }
+.vid-btn svg { width: 18px; height: 18px; }
+.vid-btn .on, .vid-btn[aria-pressed="true"] .off { display: none; }
+.vid-btn[aria-pressed="true"] .on { display: inline; }
+.vid-btn[aria-pressed="false"] .lbl-off, .vid-btn[aria-pressed="true"] .lbl-on { display: none !important; }
+.vid.has-controls .vid-btn { display: none; }
+@media (max-width: 520px) { .vid-btn { right: 8px; bottom: 8px; padding: 4px 9px 4px 7px; font-size: 11px; } .vid-btn svg { width: 14px; height: 14px; } }
+
 /* ---------- try it ---------- */
 .try { margin: 26px 0 0; }
 .try h2 { text-align: center; margin-bottom: 6px; }
@@ -154,10 +171,11 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
 
   <div class="hero">
     <h1><span class="en">Box it, add a note,<br><em>hand it to any AI.</em></span><span class="zh">框一下，说一句，<br><em>交给任意 AI。</em></span></h1>
-    <p class="lede">
-      <span class="en">No more screenshot, paste, then typing where it came from, and no more switching windows. Box any part of your screen, add a note, and paste it all into any AI chat, or hand it to Claude Code or Codex, which can also fetch it themselves.</span>
-      <span class="zh">不用再截图、粘贴，再打字解释这是从哪来的，也不用来回切窗口。屏幕上框一下、写句批注，就能一次贴进任意 AI 聊天框，或交给 Claude Code、Codex，它们也能自己来取。</span>
-    </p>
+    <ul class="lede">
+      <li><b><span class="en">Box it:</span><span class="zh">框一下：</span></b> <span class="en">capture any part of your screen, with its text, screenshot and source.</span><span class="zh">屏幕上框住任何内容，文字、截图和来源一起带上。</span></li>
+      <li><b><span class="en">Add a note:</span><span class="zh">说一句：</span></b> <span class="en">say what you want; captures from any app collect in one tray.</span><span class="zh">写下你想要什么；不同 App 里框的内容都收进同一盘。</span></li>
+      <li><b><span class="en">Hand it to any AI:</span><span class="zh">交给任意 AI：</span></b> <span class="en">paste it all into an AI chat at once, or hand it to Claude Code or Codex.</span><span class="zh">一次贴进任意 AI 聊天框，或交给 Claude Code、Codex。</span></li>
+    </ul>
     <div class="cta">
       <!-- The download buttons (here and after the FAQ) get their link and version from RELEASE in the script at the bottom. -->
       <a class="btn primary dl" href="https://github.com/kcaseymei/tossover/releases/latest"><span class="en">Download for Mac</span><span class="zh">下载 Mac 版</span><small class="dl-info">macOS 13+</small></a>
@@ -171,9 +189,17 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     </div>
   </div>
 
+  <section class="watch" aria-labelledby="watch-h">
+    <h2 id="watch-h"><span class="en">See it in 48 seconds</span><span class="zh">48 秒看懂</span></h2>
+    <div class="vid">
+      <video id="promo" src="media/tossover-demo.mp4" poster="media/tossover-demo.jpg" muted loop playsinline preload="metadata" aria-label="TossOver demo video: copy text, add to a tray with notes, paste the whole tray into an AI chat, start a new tray, hand it to Claude Code or Codex"></video>
+      <button type="button" class="vid-btn" id="sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="en lbl-on">Sound on</span><span class="zh lbl-on">打开声音</span><span class="en lbl-off">Sound off</span><span class="zh lbl-off">关掉声音</span></button>
+    </div>
+  </section>
+
   <section class="try" aria-labelledby="try-h">
     <h2 id="try-h"><span class="en">Try it yourself</span><span class="zh">自己试试</span></h2>
-    <p class="sub"><span class="en">Pick a task, box a paragraph, then send the tray to an AI chat or to Claude Code. A live demo in English.</span><span class="zh">选一个任务，框一段内容，再把托盘交给 AI 聊天框或 Claude Code。互动演示为英文。</span></p>
+    <p class="sub"><span class="en">Pick a task, then try each shortcut.</span><span class="zh">选一个任务，挨个试试快捷键（演示为英文）。</span></p>
     <iframe id="try-frame" src="try.html" title="Interactive TossOver demo"></iframe>
   </section>
 
@@ -338,6 +364,30 @@ Note: use this as the opening quote
     if (!frame || e.source !== frame.contentWindow || !e.data || typeof e.data.tossoverTryHeight !== 'number') return;
     frame.style.height = Math.max(400, Math.min(4000, e.data.tossoverTryHeight)) + 'px';
   });
+  var vid = document.getElementById('promo'), sound = document.getElementById('sound');
+  if (vid) {
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (still.matches) {
+      // No autoplay: show the poster and the player's own controls.
+      vid.controls = true; vid.loop = false; vid.parentNode.classList.add('has-controls');
+    } else {
+      var seen = false;
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (es) {
+          es.forEach(function (e) {
+            if (e.isIntersecting) { seen = true; var p = vid.play(); if (p && p.catch) p.catch(function () {}); }
+            else if (seen) vid.pause();
+          });
+        }, { threshold: 0.35 }).observe(vid);
+      } else { vid.autoplay = true; }
+      vid.addEventListener('click', function () { if (vid.paused) vid.play(); else vid.pause(); });
+      sound.addEventListener('click', function () {
+        vid.muted = !vid.muted;
+        if (!vid.muted) vid.play();
+        sound.setAttribute('aria-pressed', vid.muted ? 'false' : 'true');
+      });
+    }
+  }
   function setLang(l) {
     lang = l; body.dataset.lang = l; document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
     document.querySelectorAll('#lang button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.l === l ? 'true' : 'false'); });
