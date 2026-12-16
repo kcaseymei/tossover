@@ -1258,7 +1258,12 @@
   @media (min-width: 861px) {
     .stage { height: 540px; }
     .windows, .win { min-height: 0; }
-    .win { overflow: hidden; }
+    .win { overflow: hidden; grid-template-rows: minmax(0, 1fr); }
+    .win > .face { min-height: 0; }
+    .win .sheet { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+    .recent-label { margin-bottom: 4px; }
+    .recent-list li:nth-child(n+2) { display: none; }
+    .dest { min-height: 120px !important; }
     .side { min-height: 0; gap: 10px; }
     .tray { padding: 12px 14px; display: flex; flex-direction: column; min-height: 0; flex: 0 0 auto; }
     .tray-body { padding-top: 8px; flex: 1 1 auto; min-height: 0; max-height: 118px; overflow-y: auto; scrollbar-width: thin; }
@@ -2199,6 +2204,7 @@ Traceback (most recent call last):
     syncPicks();
     passage.after(strip);
     strip.hidden = false;
+    keepStripInView();
     syncBoxes();
     syncHand();
     if (reduceMotion()) {
@@ -2211,6 +2217,24 @@ Traceback (most recent call last):
     }
     applyStep(1);
     if (opts.focus !== false) focusNote(passage.id);
+  }
+
+  // The windows have a fixed height on wide screens: scroll the window, not the page, so the note strip and its buttons show.
+  function keepStripInView() {
+    if (usesTap()) return;
+    var t0 = 0;
+    function check(now) {
+      if (strip.hidden) return;
+      if (!t0) t0 = now;
+      var sheet = strip.closest(".sheet");
+      if (sheet) {
+        var sr = strip.getBoundingClientRect(), hr = sheet.getBoundingClientRect();
+        var over = sr.bottom - hr.bottom + 12;
+        if (over > 0) sheet.scrollTop += reduceMotion() ? over : Math.max(1, Math.ceil(over * 0.25));
+      }
+      if (now - t0 < 700) requestAnimationFrame(check);
+    }
+    requestAnimationFrame(check);
   }
 
   function focusNote(id) {
@@ -2860,6 +2884,7 @@ Traceback (most recent call last):
     renderTray();
     syncBoxes();
     applyStep(1);
+    document.querySelectorAll(".sheet").forEach(function (el) { el.scrollTop = 0; });
     live.textContent = "Reset.";
     scheduleIdle();
   }
