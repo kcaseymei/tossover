@@ -72,6 +72,24 @@ enum Formatter {
         return lines.enumerated().filter { !drop.contains($0.offset) }.map { $0.element }
     }
 
+    /// The top candidate, unless it has a ")" with no "(" before it and a candidate about as sure is the same
+    /// text with that "(" put back ("Power BI DAX)" → "Power BI (DAX)"). A "(" or ")" carried over from the line
+    /// before or after is left alone.
+    static func pickCandidate(_ cands: [String], confidences: [Float]) -> String {
+        guard let top = cands.first else { return "" }
+        func strayClose(_ s: String) -> Bool {
+            var open = 0
+            for ch in s { if "(（".contains(ch) { open += 1 } else if ")）".contains(ch) { if open == 0 { return true }; open -= 1 } }
+            return false
+        }
+        guard strayClose(top) else { return top }
+        for (i, alt) in cands.enumerated().dropFirst() where !strayClose(alt) && alt.count == top.count + 1
+            && confidences[0] - confidences[i] < 0.05 {
+            if let k = alt.firstIndex(where: { "(（".contains($0) }), alt[..<k] + alt[alt.index(after: k)...] == top { return alt }
+        }
+        return top
+    }
+
     static func format(_ input: [OCRLine], aspect: CGFloat = 1) -> String {
         let raw = attachMarkers(input)
         let allHeights = raw.map { $0.box.height }.sorted()
@@ -111,6 +129,9 @@ enum Formatter {
                 if gap > 0.9 * h || gap < -0.5 * h { newPara = true }   // blank line, or a new column
                 else if prevShort && prevEnded { newPara = true }
                 else if prevShort && prev.box.maxX < maxRight - 4 * hx { newPara = true }
+                // A right-aligned date or label ("Apr 2026 - Present" beside a job title) is not wrapped text:
+                // the next line starts far to its left (Casey, 2026-12-15).
+                else if prev.box.minX > line.box.minX + 0.3 { newPara = true }
             }
             if newPara { paras.append(text) } else { paras[paras.count - 1] = join(paras.last!, text) }
         }
@@ -160,6 +181,17 @@ enum Formatter {
         var t = s.trimmingCharacters(in: .whitespaces)
         // "Al" read for "AI" (lower-case L): only when it stands alone.
         t = t.replacingOccurrences(of: #"(?<![A-Za-z])Al(?![A-Za-z])"#, with: "AI", options: .regularExpression)
+        // "⌘Q" read as "8Q" or "°Q" (Casey, 2026-12-14). Only for Q and Z (8V, 8W are volts and watts) standing alone and followed by
+        // Chinese ("然后 8Q 退出"), so "8K"、"25°C"、"8V 电池" and model names stay as they are.
+        t = t.replacingOccurrences(of: #"(?<![^\s\p{Han}，。：；（、“])(?:8|°|3[68])([QZ])(?=\s*\p{Han})"#, with: "⌘$1", options: .regularExpression)
+        // "⌃⌥V" read as "^CV" and "⌃V" as "^V" (Casey, 2026-12-15; Claude app, dark UI): only a capital key letter right
+        // after "^", standing alone and followed by Chinese, as with ⌘ above. So "x^2", "^C" in terminal output and
+        // "A^B" stay. A space goes back between the shortcut and the Chinese after it.
+        t = t.replacingOccurrences(of: #"(?<![^\s\p{Han}，。：；（、“])\^C([A-Z])(?=\s*\p{Han})"#, with: "⌃⌥$1", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"(?<![^\s\p{Han}，。：；（、“])\^([A-Z])(?=\s*\p{Han})"#, with: "⌃$1", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"(?<=⌃)(⌥?[A-Z])(?=\p{Han})"#, with: "$1 ", options: .regularExpression)
+        // ".." or "..." right after Chinese is an ellipsis read as dots ("全部托盘…" → "盘..").
+        t = t.replacingOccurrences(of: #"(?<=\p{Han})\.{2,3}(?!\.)"#, with: "…", options: .regularExpression)
         // Stray spaces between Chinese characters.
         t = t.replacingOccurrences(of: #"(?<=\p{Han}) +(?=\p{Han})"#, with: "", options: .regularExpression)
         return t

@@ -27,11 +27,15 @@ struct Capture {
     var url: String?
     var jumpLink: String?
     var filePath: String?
+    var pdfPage: Int?    // page of a PDF the text was found on (pdfpage.swift); nil = not found or not a PDF
+    var pdfLabel: String?   // the page number printed on that page, when it differs from pdfPage
     var shot = ""        // absolute path of the screenshot
     var text = ""
     var note = ""
     var imageFirst = false   // a chart, formula or diagram: the screenshot carries it, not the text
 }
+
+struct PDFLink: Equatable { var path: String; var page: Int; var label: String? = nil }
 
 struct TrayMeta: Codable {
     var title = ""             // the "# " heading
@@ -43,6 +47,7 @@ struct TrayMeta: Codable {
     var sources: [String] = [] // distinct source keys (URL, file path, or app + window title)
     var lastSource: String?    // source key of the latest capture
     var sentCount: Int?        // items 1…sentCount were handed off before; later ones are new
+    var nameFrom: String?      // window title said nothing useful: "app" (app + time), "text" (OCR words), "chip" (chip + OCR words) or "note"; nil = window title
 }
 
 struct TrayInfo {
@@ -63,7 +68,7 @@ enum TrayStore {
     /// The last section of a tray. A tray keeps the language it was started in.
     static var askHeading: String { L("## 我的要求", "## My request") }
     static let askHeadings = ["## 我的要求", "## My request"]
-    static let idleLimit: TimeInterval = 30 * 60
+    static let idleLimit: TimeInterval = 2 * 3600
 
     /// TOSSOVER_ROOT overrides the folder (tests).
     static var root: URL {
@@ -86,12 +91,71 @@ enum TrayStore {
         return s.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
     }
 
-    /// First source's title; without one, app name + time.
-    static func baseTitle(_ c: Capture, at d: Date) -> String {
-        let t = cleanTitle(c.windowTitle)
-        if !t.isEmpty { return t }
-        return "\(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app) \(fmt("HH:mm", d))"
+    /// A window title that says nothing about the content: empty, just the app's name ("Claude"),
+    /// or an image file name with its size ("HYTu01NWoAAiA8Z (2700×2183)" in Preview).
+    static func isWeakTitle(_ title: String, app: String) -> Bool {
+        let t = cleanTitle(title)
+        if t.isEmpty || t.caseInsensitiveCompare(app) == .orderedSame { return true }
+        if t.range(of: "\\(\\d+\\s*[×xX]\\s*\\d+\\)$", options: .regularExpression) != nil { return true }
+        return t.range(of: "\\.(png|jpe?g|gif|heic|webp|tiff?|bmp)$", options: [.regularExpression, .caseInsensitive]) != nil
     }
+
+    /// The text a capture holds until recognition finishes (the strip shows it). Never a name.
+    static let pendingTexts = ["（正在识别…）", "(Recognizing…)"]
+
+    /// Preset requests the card's ▾ chips put in the note, both languages (and the older "… this" wording).
+    /// A note made only of these says nothing about the content, so it never names a tray.
+    static let intentPairs = [("总结一下", "Summarize"), ("解释一下", "Explain"), ("翻译成中文", "Translate into English"), ("找出处", "Find the source")]
+    static let intentWords: Set<String> = Set(intentPairs.flatMap { [$0.0, $0.1] } + ["Summarize this", "Explain this", "Translate this into English", "Find the source of this"]).reduce(into: []) { $0.insert($1.lowercased()) }
+
+    /// The part of a note that may name a tray: what the user typed, without the chip requests.
+    static func namingNote(_ note: String) -> String {
+        note.components(separatedBy: CharacterSet(charactersIn: "；;，,\n"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !intentWords.contains($0.lowercased()) }
+            .joined(separator: " ")
+    }
+
+    /// The first chip request in a note, as it was picked ("Summarize", "总结一下"); "" if none.
+    static func chip(_ note: String) -> String {
+        note.components(separatedBy: CharacterSet(charactersIn: "；;，,\n"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { intentWords.contains($0.lowercased()) } ?? ""
+    }
+
+    /// "Summarize：原来已经换好了…": the chip, then the first words of the recognized text (Casey, 2026-12-15).
+    /// The text part is shorter (20 characters) so the whole name stays readable.
+    static func chipName(_ c: Capture) -> String {
+        let k = chip(c.note), w = words(c.text, max: 20)
+        return k.isEmpty || w.isEmpty ? "" : k + "：" + w
+    }
+
+    /// The first few words of a note or recognized text: about 6 words, at most 30 characters.
+    /// "" for the placeholder shown while the text is still being recognized.
+    static func words(_ s: String, max: Int = 30) -> String {
+        if pendingTexts.contains(s.trimmingCharacters(in: .whitespacesAndNewlines)) { return "" }
+        let line = s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+        var t = line.split(separator: " ", omittingEmptySubsequences: true).prefix(6).joined(separator: " ")
+        if t.count > max {
+            var cut = String(t.prefix(max))
+            // English: end on a whole word rather than "the t…"
+            if let sp = cut.lastIndex(of: " "), !t[cut.endIndex...].hasPrefix(" ") { cut = String(cut[..<sp]) }
+            t = cut.trimmingCharacters(in: .whitespaces) + "…"
+        }
+        return t
+    }
+
+    /// The tray's name and where it came from: the window title when it says something;
+    /// otherwise the words typed in the note, then chip + first words, then the first words of the recognized text, then app name + time.
+    static func name(_ c: Capture, at d: Date) -> (title: String, from: String?) {
+        if !isWeakTitle(c.windowTitle, app: c.app) { return (cleanTitle(c.windowTitle), nil) }
+        let n = words(namingNote(c.note)); if !n.isEmpty { return (n, "note") }
+        let k = chipName(c); if !k.isEmpty { return (k, "chip") }
+        let w = words(c.text); if !w.isEmpty { return (w, "text") }
+        return ("\(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app) \(fmt("HH:mm", d))", "app")
+    }
+
+    static func baseTitle(_ c: Capture, at d: Date) -> String { name(c, at: d).title }
 
     /// App + window title: known the moment a capture is made (URL and file path arrive later).
     static func sourceKey(_ c: Capture) -> String { c.app + "|" + cleanTitle(c.windowTitle) }
@@ -124,9 +188,10 @@ enum TrayStore {
         var head = "## \(L("材料", "Item")) \(c.n) · \(c.app.isEmpty ? L("未知来源", "Unknown source") : c.app)"
         if !c.windowTitle.isEmpty { head += " · \(c.windowTitle)" }
         var lines = [head]
-        if let u = c.url { lines.append(L("来源：", "Source: ") + u) }
+        let page = c.pdfPage.map { TrayStore.pageSuffix($0, label: c.pdfLabel) } ?? ""
+        if let u = c.url { lines.append(L("来源：", "Source: ") + u + (c.filePath == nil ? page : "")) }
         if let j = c.jumpLink { lines.append(L("跳到原文：", "Jump to passage: ") + j) }
-        if let f = c.filePath { lines.append(L("文件：", "File: ") + f) }
+        if let f = c.filePath { lines.append(L("文件：", "File: ") + f + page) }
         if !c.shot.isEmpty { lines.append(L("截图：", "Screenshot: ") + c.shot) }   // phone notes have none
         if c.imageFirst { lines.append(L(TrayStore.imageFirstMarks[0], TrayStore.imageFirstMarks[1])) }
         lines.append("")
@@ -138,6 +203,38 @@ enum TrayStore {
         lines.append("")
         lines.append((L("批注：", "Note: ") + c.note.trimmingCharacters(in: .whitespacesAndNewlines)).trimmingCharacters(in: .whitespaces))
         return lines.joined(separator: "\n")
+    }
+
+    /// " 第 12 页" / ", page 12", after a PDF's path or URL. With a different printed number:
+    /// " 第 15 页（书上印的第 1 页）" / ", page 15 (printed page 1)".
+    static func pageSuffix(_ n: Int, label: String? = nil) -> String {
+        guard let l = label, !l.isEmpty, l != String(n) else { return L(" 第 \(n) 页", ", page \(n)") }
+        return L(" 第 \(n) 页（书上印的第 \(l) 页）", ", page \(n) (printed page \(l))")
+    }
+    /// Matches that suffix at the end of a line; group 1/3 = page, group 2/4 = printed label.
+    static let pageSuffixPattern = " 第 (\\d+) 页(?:（书上印的第 (.+?) 页）)?$|, page (\\d+)(?: \\(printed page (.+?)\\))?$"
+
+    /// A "文件：/…/a.pdf 第 12 页" / "File: /…/a.pdf, page 12" line (any language, maybe with the printed
+    /// page after it), for the tray window's link.
+    static func pdfLink(in line: String) -> PDFLink? {
+        for prefix in ["文件：", "File: "] where line.hasPrefix(prefix) {
+            let rest = String(line.dropFirst(prefix.count))
+            guard let (at, page, label) = pageSuffix(in: rest) else { return nil }
+            let path = String(rest[..<at])
+            guard path.lowercased().hasSuffix(".pdf") else { return nil }
+            return PDFLink(path: path, page: page, label: label)
+        }
+        return nil
+    }
+
+    /// Where the page suffix starts in `s`, the page, and the printed label if any.
+    static func pageSuffix(in s: String) -> (String.Index, Int, String?)? {
+        guard let re = try? NSRegularExpression(pattern: pageSuffixPattern),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+              let whole = Range(m.range, in: s) else { return nil }
+        func group(_ i: Int) -> String? { Range(m.range(at: i), in: s).map { String(s[$0]) } }
+        guard let page = (group(1) ?? group(3)).flatMap(Int.init) else { return nil }
+        return (whole.lowerBound, page, group(2) ?? group(4))
     }
 
     static let imageFirstMarks = ["⚠ 这段以截图为准", "⚠ Read the screenshot for this one"]
@@ -233,7 +330,7 @@ enum TrayStore {
     }
 
     /// The user handed this tray to an agent (Hand to AI, or copied its hand-off line or text).
-    /// Like `fetched`, it makes the next capture start a new tray.
+    /// Like `fetched`, it does not close the tray: the next capture joins it and the items so far count as sent.
     static func markHandedOff(_ dir: URL, at d: Date = Date()) {
         try? ISO8601DateFormatter().string(from: d).write(to: dir.appendingPathComponent("handed-off"), atomically: true, encoding: .utf8)
     }
@@ -339,7 +436,7 @@ final class Tray {
     init(first c: Capture, now: Date = Date()) {
         var m = TrayMeta()
         m.created = now; m.lastCapture = now
-        m.baseTitle = TrayStore.baseTitle(c, at: now)
+        (m.baseTitle, m.nameFrom) = TrayStore.name(c, at: now)
         m.title = TrayStore.autoTitle(m)
         meta = m
         dir = TrayStore.freeFolder(for: m.title)
@@ -354,9 +451,9 @@ final class Tray {
         dir = info.dir; meta = info.meta; text = t
     }
 
-    /// A capture now must start a new tray: it was handed off, an agent fetched it, or it sat for 30 minutes.
+    /// A capture now starts a new tray: none for 2 hours. (Hand-offs and agent fetches no longer close a tray.)
     func isStale(now: Date = Date()) -> Bool {
-        isHandedOff || isFetched || now.timeIntervalSince(meta.lastCapture) > TrayStore.idleLimit
+        now.timeIntervalSince(meta.lastCapture) > TrayStore.idleLimit
     }
 
     /// Where the screenshot of the next capture goes.
@@ -374,6 +471,7 @@ final class Tray {
         let key = TrayStore.sourceKey(c)
         if !meta.sources.contains(key) { meta.sources.append(key) }
         meta.lastSource = key
+        betterName(from: c)
         if !meta.titleEdited { meta.title = TrayStore.autoTitle(meta) }
         let block = TrayStore.render(c)
         rendered[c.n] = block
@@ -387,14 +485,41 @@ final class Tray {
     /// false when the block is no longer there as written (edited by hand in the tray window).
     @discardableResult
     func modify(_ n: Int, _ change: (inout Capture) -> Void) -> Bool {
-        guard var c = captures[n], let old = rendered[n], let r = text.range(of: old, options: .backwards) else { return false }
+        guard var c = captures[n] else { return false }
         change(&c)
-        let block = TrayStore.render(c)
         captures[n] = c
-        guard block != old else { return true }
+        let renamed = betterName(from: c)
+        if renamed { text = TrayStore.setHeading(text, meta.title) }
+        guard let old = rendered[n], let r = text.range(of: old, options: .backwards) else {
+            if renamed { save() }
+            return false
+        }
+        let block = TrayStore.render(c)
+        guard block != old else { if renamed { save() }; return true }
         text.replaceSubrange(r, with: block)
         rendered[n] = block
         save()
+        return true
+    }
+
+    /// A tray named after its app + time (or after recognized words) takes a better name when one arrives:
+    /// app + time < recognized words < chip + words of the first capture < words typed in a note.
+    /// A name the user typed is never touched.
+    /// Only the name and heading change; the folder keeps its first name (screenshots are being written there).
+    @discardableResult
+    private func betterName(from c: Capture) -> Bool {
+        guard !meta.titleEdited, var from = meta.nameFrom else { return false }
+        if TrayStore.pendingTexts.contains(meta.baseTitle) { from = "app" }   // named after the placeholder (before this fix)
+        var firstOnly = false   // a tray named after a chip alone (before this fix) takes the first capture's words
+        if from == "note", TrayStore.namingNote(meta.baseTitle).isEmpty { from = "app"; firstOnly = true }
+        guard from != "note" else { return false }
+        let note = TrayStore.words(TrayStore.namingNote(c.note)), words = TrayStore.words(c.text)
+        let chip = c.n <= 1 ? TrayStore.chipName(c) : ""   // only the first capture's chip names the tray
+        if !note.isEmpty { meta.baseTitle = note; meta.nameFrom = "note" }
+        else if !chip.isEmpty, from != "chip" || chip != meta.baseTitle { meta.baseTitle = chip; meta.nameFrom = "chip" }
+        else if from == "app", !words.isEmpty, !firstOnly || c.n <= 1 { meta.baseTitle = words; meta.nameFrom = "text" }
+        else { return false }
+        meta.title = TrayStore.autoTitle(meta)
         return true
     }
 
@@ -415,15 +540,13 @@ final class Tray {
         save()
     }
 
+    /// Tests only: a name as an older build would have saved it.
+    func forceNameForTest(_ base: String, from: String?) { meta.baseTitle = base; meta.nameFrom = from; meta.title = TrayStore.autoTitle(meta) }
+
     var wasSent: Bool { isHandedOff || isFetched }
 
-    /// After a hand-off (or an agent fetching it), a capture from the same source as the latest one
-    /// carries on in this tray instead of starting a new one, unless it sat for 30 minutes.
-    func continues(with c: Capture, now: Date = Date()) -> Bool {
-        wasSent && now.timeIntervalSince(meta.lastCapture) <= TrayStore.idleLimit && meta.lastSource == TrayStore.sourceKey(c)
-    }
-
-    /// Opens a sent tray again; what is in it so far counts as handed off.
+    /// Before the next capture joins a tray that was handed off or fetched: what is in it so far counts as sent,
+    /// so the next hand-off line tells the agent which items are new.
     func reopenAfterSend() {
         meta.sentCount = meta.count
         TrayStore.clearFetched(dir)

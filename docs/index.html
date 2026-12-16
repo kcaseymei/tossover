@@ -239,7 +239,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
     </div>
   </div>
 
-  <p class="demo-label"><span class="en"><kbd>⌘⇧1</kbd> · box → note → your agent</span><span class="zh"><kbd>⌘⇧1</kbd> · 框选 → 批注 → 交给 agent</span></p>
+  <p class="demo-label"><span class="en"><kbd>⌃⌥B</kbd> · box → note → your agent</span><span class="zh"><kbd>⌃⌥B</kbd> · 框选 → 批注 → 交给 agent</span></p>
   <div class="demo" aria-label="Animated demo">
     <div class="screen" id="screen">
       <div class="menubar"><span>12:30</span>
@@ -257,7 +257,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       </div>
       <div class="selbox" id="sel"></div>
       <div class="cursor" id="cursor"></div>
-      <div class="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>1</kbd></div>
+      <div class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>B</kbd></div>
       <div class="fdot" id="fdot" aria-hidden="true"><svg viewBox="0 0 1024 1024">
         <circle class="ring" cx="512" cy="512" r="500" fill="none" stroke="#f08a52" stroke-width="28"/>
         <circle cx="512" cy="512" r="500" fill="#1b1a18" stroke="rgba(255,255,255,.22)" stroke-width="14"/>
@@ -268,7 +268,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
         </g>
       </svg></div>
       <div class="card">
-        <div class="hd"><span><span class="en">New tray · item 1 · Where attention goes</span><span class="zh">新开一盘 · 材料 1 · 注意力去了哪里</span></span><span>✕</span></div>
+        <div class="hd"><span><span class="en">New tray · Where attention goes</span><span class="zh">新开一盘 · 注意力去了哪里</span></span><span>✕</span></div>
         <div class="first" id="first"></div>
         <div class="note"><span class="wave"><i></i><i></i><i></i><i></i></span><span id="note"></span></div>
         <div class="acts"><span><span class="en">Copy</span><span class="zh">复制</span></span><i></i><span class="pri" id="hand"><span class="en">Hand to AI</span><span class="zh">交给 AI</span></span><span>▾</span></div>
@@ -282,20 +282,20 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
       </div>
     </div>
     <div class="steps">
-      <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌘⇧1, drag over the passage.</span><span class="zh">按 ⌘⇧1，拖过那段内容。</span></div>
+      <div class="step" data-step="1"><b><span class="n">1</span><span class="en">Box it</span><span class="zh">框一下</span></b><span class="en">⌃⌥B, drag over the passage.</span><span class="zh">按 ⌃⌥B，拖过那段内容。</span></div>
       <div class="step" data-step="2"><b><span class="n">2</span><span class="en">Add a note</span><span class="zh">加一句批注</span></b><span class="en">Buttons appear next to the box. Type or dictate a note, or pick one from ▾.</span><span class="zh">框旁边弹出按钮。打字或语音输入批注，或从 ▾ 里选一个。</span></div>
-      <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Hand it over</span><span class="zh">交出去</span></b><span class="en">Paste the line on your clipboard, or let the agent fetch the tray. Connect Claude Code, Codex or Cursor from the menu in one click.</span><span class="zh">粘贴剪贴板里那一行，或让 agent 自己来取。在菜单里一键连接 Claude Code、Codex 或 Cursor。</span></div>
+      <div class="step" data-step="3"><b><span class="n">3</span><span class="en">Hand it over</span><span class="zh">交出去</span></b><span class="en">Paste the line on your clipboard, or let the agent fetch the tray. Connect Claude Code, the Claude desktop app, Codex or Cursor from the menu in one click. For ChatGPT or Claude in a browser, “Copy whole tray” pastes the text and screenshots at once.</span><span class="zh">粘贴剪贴板里那一行，或让 agent 自己来取。在菜单里一键连接 Claude Code、Claude 桌面版、Codex 或 Cursor。用浏览器里的 ChatGPT 或 Claude，选“复制整盘（文字＋截图）”，文字和截图一次贴进去。</span></div>
     </div>
     <div class="note-small"><span class="en">Animated illustration of the real flow.</span><span class="zh">动画示意，流程与真实使用一致。</span></div>
   </div>
 
-  <p class="side"><span class="en">Just need the words? <kbd>⌘⇧2</kbd> copies the text of any box, ready to paste anywhere. No tray, no card.</span><span class="zh">只要文字？<kbd>⌘⇧2</kbd> 框一下就把文字放进剪贴板，粘贴到哪里都行，不进收集盘，也不弹卡片。</span></p>
+  <p class="side"><span class="en">Just need the words? <kbd>⌃⌥C</kbd> copies the text of any box, ready to paste anywhere. No tray, no card.</span><span class="zh">只要文字？<kbd>⌃⌥C</kbd> 框一下就把文字放进剪贴板，粘贴到哪里都行，不进收集盘，也不弹卡片。</span></p>
 
   <div class="values">
     <div><b><span class="en">Free</span><span class="zh">免费</span></b><p><span class="en">No account, no paid tier, no trial.</span><span class="zh">不用注册，没有付费版，也没有试用期。</span></p></div>
     <div><b><span class="en">Open source</span><span class="zh">开源</span></b><p><span class="en">MIT license; read or build the code on GitHub.</span><span class="zh">MIT 许可证，代码在 GitHub 上，可以自己读、自己编译。</span></p></div>
     <div><b><span class="en">Stays on this Mac</span><span class="zh">只留在本机</span></b><p><span class="en">Text is read on your Mac, and the app makes no network connection.</span><span class="zh">文字在本机识别，应用不联网。</span></p></div>
-    <div><b><span class="en">Works with your agent</span><span class="zh">接上你的 agent</span></b><p><span class="en">Claude Code, Codex, Cursor in one click, or paste into any chat.</span><span class="zh">一键连接 Claude Code、Codex、Cursor，也能粘贴进任何聊天窗口。</span></p></div>
+    <div><b><span class="en">Works with your agent</span><span class="zh">接上你的 agent</span></b><p><span class="en">Claude Code, the Claude desktop app, Codex, Cursor in one click, or paste text and screenshots into any web chat.</span><span class="zh">一键连接 Claude Code、Claude 桌面版、Codex、Cursor，也能把文字和截图一起贴进网页版聊天。</span></p></div>
   </div>
 
   <section>
@@ -331,7 +331,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
           <div class="v-tray"><div class="v-item">1</div><div class="v-item">2</div><div class="v-item">3</div><div class="v-item ghost-item">+</div></div>
         </div>
         <h3><span class="en">One tray, many captures</span><span class="zh">一盘装多段</span></h3>
-        <p><span class="en">A new tray starts by itself after a hand-off. Still reading the same page or PDF? It carries on in the same tray, and tells the agent which items are new.</span><span class="zh">交出去之后，自动开新的一盘。还在看同一个网页或 PDF，就接着放进这一盘，并告诉 agent 哪几段是新加的。</span></p>
+        <p><span class="en">Box pieces from as many windows as you like: they all go into one tray, also after you hand it to AI. Once you copy the whole tray out for a web chat, the next capture starts a new one. <kbd>⌃⌥N</kbd> starts a new tray and copies the previous one, ready to paste.</span><span class="zh">从几个窗口截都行，都进同一盘，交给 AI 以后也接着放；用“复制整盘（文字＋截图）”整盘复制出去以后，下次截取自动开新盘。按 <kbd>⌃⌥N</kbd> 新开一盘，上一盘自动复制好，直接贴给 AI。</span></p>
       </div>
       <div class="feat">
         <div class="viz" aria-hidden="true">
@@ -340,7 +340,7 @@ footer { padding: 54px 0 40px; color: var(--muted); font-size: 14px; text-align:
           <div class="v-agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V3.5M9 12.5v1.5M15 12.5v1.5"/></svg>Agent</div>
         </div>
         <h3><span class="en">Agents can fetch it</span><span class="zh">agent 可以自己来取</span></h3>
-        <p><span class="en">One click connects Claude Code, Codex or Cursor. Agents can also search your old trays.</span><span class="zh">一键连接 Claude Code、Codex 或 Cursor，agent 还能搜索以前的盘。</span></p>
+        <p><span class="en">One click connects Claude Code, the Claude desktop app, Codex or Cursor. Agents can also search your old trays.</span><span class="zh">一键连接 Claude Code、Claude 桌面版、Codex 或 Cursor，agent 还能搜索以前的盘。</span></p>
       </div>
       <div class="feat">
         <div class="viz" aria-hidden="true">
@@ -392,20 +392,21 @@ Note: use this as the opening quote
         <li><a class="dl" href="https://github.com/kcaseymei/tossover/releases/latest">Download the zip</a>, unzip, move TossOver into Applications and open it.</li>
         <li>macOS blocks the first launch because the app is not notarized. Click <b>Done</b> (not Move to Trash), then go to System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</li>
         <li>Allow Screen Recording when TossOver asks, then start it again.</li>
-        <li>Press ⌘⇧1 and box something.</li>
+        <li>Press ⌃⌥B and box something.</li>
       </ol>
       <ol class="install zh">
         <li><a class="dl" href="https://github.com/kcaseymei/tossover/releases/latest">下载 zip</a>，解压，把 TossOver 拖进“应用程序”并打开。</li>
         <li>第一次会被 macOS 拦住，因为应用没有经过苹果公证。点<b>完成</b>（不要点“移到废纸篓”），再到“系统设置 → 隐私与安全性”点<b>仍要打开</b>。</li>
         <li>按提示允许屏幕录制，然后重新启动 TossOver。</li>
-        <li>按 ⌘⇧1，框一段内容试试。</li>
+        <li>按 ⌃⌥B，框一段内容试试。</li>
       </ol>
       <table>
         <tr><th><span class="en">Shortcut</span><span class="zh">快捷键</span></th><th><span class="en">What it does</span><span class="zh">作用</span></th></tr>
-        <tr><td>⌘⇧1</td><td><span class="en">Box → add to the tray, with a note card</span><span class="zh">框选 → 放进收集盘，弹出批注卡片</span></td></tr>
-        <tr><td>⌘⇧2</td><td><span class="en">Box → copy only the text</span><span class="zh">框选 → 只复制文字</span></td></tr>
-        <tr><td>⌘⇧N</td><td><span class="en">Box → start a new tray</span><span class="zh">框选 → 新开一盘</span></td></tr>
-        <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All three can be changed in Settings.</span><span class="zh">三个都可以在“设置”里改。</span></td></tr>
+        <tr><td>⌃⌥B</td><td><span class="en">Add to this tray, with a note strip</span><span class="zh">放进这一盘，弹出批注小条</span></td></tr>
+        <tr><td>⌃⌥C</td><td><span class="en">Copy text from screen (text only)</span><span class="zh">框选复制文字（只复制文字）</span></td></tr>
+        <tr><td>⌃⌥N</td><td><span class="en">New tray (the previous one is copied, ready to paste), then box</span><span class="zh">新开一盘（上一盘复制好，可以贴给 AI），再框选</span></td></tr>
+        <tr><td>⌃⌥V</td><td><span class="en">Copy whole tray: with the cursor in a web chat's box, pastes the text and each screenshot (Accessibility on; never presses Return)</span><span class="zh">复制整盘：光标在网页版 AI 输入框里时，文字和截图逐张贴进去（需开辅助功能；不会按回车）</span></td></tr>
+        <tr><td colspan="2" style="color:var(--muted);border:0"><span class="en">All four can be changed in Settings.</span><span class="zh">四个都可以在“设置”里改。</span></td></tr>
       </table>
     </div>
   </section>
@@ -420,8 +421,8 @@ Note: use this as the opening quote
       <ul class="zh"><li><b>存在哪儿：</b>只在你的 Mac 上，~/TossOver/trays，一盘一个文件夹。文字在 tray.md 里，旁边是截图。</li><li><b>30 天后</b>（默认）：截图移到废纸篓。文字还在，agent 还能搜到，但图表、表格只剩识别出的文字。</li><li><b>一年后</b>（默认）：整盘移到废纸篓，agent 就找不到了。</li><li><b>你来定：</b>在“设置 → 托盘”里可以改时间或全部留着，每个选项下面都写明会失去什么。</li><li><b>不会误删：</b>正在用的这盘不会被清理，也从不直接删除。清空废纸篓之前都能拖回来。</li></ul></details>
     <details><summary><span class="en">Which Macs are supported?</span><span class="zh">支持哪些 Mac？</span></summary><p><span class="en">macOS 13 or later, Apple silicon or Intel. So far it is tested on one Apple silicon Mac. If it fails on yours, please open an issue on GitHub.</span><span class="zh">macOS 13 及以上，Apple 芯片和 Intel 都支持。目前只在一台 Apple 芯片的 Mac 上测试过。如果在你的 Mac 上有问题，请到 GitHub 提 issue。</span></p></details>
     <details><summary><span class="en">How does it reach my agent?</span><span class="zh">怎么交给 agent？</span></summary>
-      <ul class="en"><li><b>Paste.</b> After each capture the clipboard holds one line with the tray’s path. Paste it into Claude Code, Codex, Cursor or any agent that can read files.</li><li><b>Connect once.</b> Choose “Connect to an agent…” in the menu. TossOver first shows what it will change in Claude Code, Codex or Cursor. After you confirm, the agent fetches the latest tray itself and can search older ones.</li></ul>
-      <ul class="zh"><li><b>粘贴。</b>每次框选后，剪贴板里是一行带托盘路径的话。粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。</li><li><b>连接一次。</b>在菜单里选“连接到 agent…”。TossOver 先告诉你会改 Claude Code、Codex 或 Cursor 的哪里，你确认后，agent 就能自己来取最新的一盘，也能搜索以前的盘。</li></ul></details>
+      <ul class="en"><li><b>Paste.</b> After each capture the clipboard holds one line with the tray’s path. Paste it into Claude Code, Codex, Cursor or any agent that can read files.</li><li><b>Web chats.</b> For ChatGPT or Claude in a browser, or the Claude desktop app, choose “Copy whole tray”: one paste brings the text and the screenshots, stitched into one image.</li><li><b>Connect once.</b> Choose “Connect to an agent…” in the menu. TossOver first shows what it will change in Claude Code, the Claude desktop app, Codex or Cursor. After you confirm, the agent fetches the latest tray itself and can search older ones.</li></ul>
+      <ul class="zh"><li><b>粘贴。</b>每次框选后，剪贴板里是一行带托盘路径的话。粘贴给 Claude Code、Codex、Cursor 或任何能读文件的 agent 就行。</li><li><b>网页版聊天。</b>用浏览器里的 ChatGPT、Claude 或 Claude 桌面版时，选“复制整盘（文字＋截图）”：粘贴一次，文字和截图（拼成一张图）都进去。</li><li><b>连接一次。</b>在菜单里选“连接 › 连接 Agent…”。TossOver 先告诉你会改 Claude Code、Claude 桌面版、Codex 或 Cursor 的哪里，你确认后，agent 就能自己来取最新的一盘，也能搜索以前的盘。</li></ul></details>
   </section>
 
   <section class="again">
@@ -445,12 +446,12 @@ Note: use this as the opening quote
   });
   document.querySelectorAll('.dl-info').forEach(function (e) { e.textContent = 'v' + RELEASE.version + ' · ' + RELEASE.size + ' · macOS 13+'; });
   var T = {
-    en: { first: 'What you read shapes what you can ask. The hard part is not…', ph: 'Note: type or dictate; Return to close',
+    en: { first: 'What you read shapes what you can ask. The hard part is not…', ph: 'Note: type or dictate; Return saves it, keep collecting',
           note: 'use this as the opening quote',
           paste: 'Please read this tray, and look at each item’s screenshot too: ~/TossOver/trays/2026-12-07 · Where attention goes/tray.md',
           agent: ['<span class="ok">✓</span> Read tray.md — 1 item, 1 screenshot', 'Source: <span class="hl">example.com/essays/attention</span>', 'Your note: “use this as the opening quote”', 'Here is a draft opening built around that passage…'],
           btn: '中文' },
-    zh: { first: '你读到什么，决定了你能问出什么。难的不是找到那段话…', ph: '批注：直接打字或用语音输入；回车收起',
+    zh: { first: '你读到什么，决定了你能问出什么。难的不是找到那段话…', ph: '批注：打字或语音输入；回车保存，接着收集',
           note: '用这句做开头引语',
           paste: '请读这个材料盘，里面每段材料的截图路径也一并看一下：~/TossOver/trays/2026-12-07 · 注意力去了哪里/tray.md',
           agent: ['<span class="ok">✓</span> 已读 tray.md：1 段材料，1 张截图', '来源：<span class="hl">example.com/essays/attention</span>', '你的批注：“用这句做开头引语”', '下面是围绕这段话写的开头草稿…'],

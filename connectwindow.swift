@@ -1,4 +1,4 @@
-// "Connect to an agent…": one row per installed agent (Claude Code, Codex, Cursor) with its state
+// "Connect to an agent…": one row per installed agent (Claude Code, Claude desktop app, Codex, Cursor) with its state
 // and a Connect / Disconnect button. Every change is shown in full and needs a confirm first.
 import AppKit
 
@@ -64,8 +64,8 @@ final class ConnectWindow: NSObject, NSWindowDelegate {
         let agents = AgentConnect.installed
         if agents.isEmpty {
             stack.addArrangedSubview(NSTextField(wrappingLabelWithString: L(
-                "没有找到 Claude Code、Codex 或 Cursor。装好其中一个后再打开这里。",
-                "Claude Code, Codex or Cursor was not found. Open this again after installing one.")))
+                "没有找到 Claude Code、Claude 桌面版、Codex 或 Cursor。装好其中一个后再打开这里。",
+                "Claude Code, the Claude desktop app, Codex or Cursor was not found. Open this again after installing one.")))
         }
         for a in agents {
             let name = NSTextField(labelWithString: a.name)
@@ -136,7 +136,7 @@ final class ConnectWindow: NSObject, NSWindowDelegate {
             let done = NSAlert()
             done.messageText = connect ? L("\(a.name) 已连接", "\(a.name) is connected") : L("\(a.name) 已断开", "\(a.name) is disconnected")
             done.informativeText = connect
-                ? L("如果 \(a.name) 正在运行，重开一个新对话（或重启它）后生效。", "If \(a.name) is running, start a new session (or restart it) to pick this up.")
+                ? a == .claudeDesktop ? AgentConnect.restartDesktop : L("如果 \(a.name) 正在运行，重开一个新对话（或重启它）后生效。", "If \(a.name) is running, start a new session (or restart it) to pick this up.")
                 : L("备份在 \(plan.file.path) 旁边。", "The backup is next to \(plan.file.path).")
             done.runModal()
         } catch {

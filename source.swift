@@ -28,9 +28,10 @@ enum SourceFinder {
         src.windowTitle = win.title
         if chromeLike.contains(win.owner) || win.owner == "Safari" {
             src.url = browserURL(app: win.owner, windowTitle: win.title)
-            if let u = src.url { src.jumpLink = jumpLink(u, text: text) }
+            // PDF viewers ignore text-fragment links; a local PDF gets "#page=N" later (pdfPage(for:)).
+            if let u = src.url, !PDFPageFinder.isPDF(url: u) { src.jumpLink = jumpLink(u, text: text) }
         } else {
-            src.filePath = documentPath(pid: win.pid, windowTitle: win.title)
+            src.filePath = documentPath(pid: win.pid, windowTitle: win.title) ?? pdfByName(app: win.owner, windowTitle: win.title)
         }
         return src
     }
@@ -85,7 +86,7 @@ enum SourceFinder {
         }
         var err: NSDictionary?
         guard let out = NSAppleScript(source: script)?.executeAndReturnError(&err).stringValue,
-              out.hasPrefix("http") else { return nil }
+              out.hasPrefix("http") || out.hasPrefix("file://") else { return nil }   // file://: a local PDF
         return out
     }
 
@@ -152,6 +153,46 @@ enum SourceFinder {
     static func isLongEnough(_ s: String) -> Bool { isChinese(s) ? s.count >= 4 : s.split(separator: " ").count >= 3 }
     static func head(_ s: String) -> String { isChinese(s) ? String(s.prefix(10)) : s.split(separator: " ").prefix(5).joined(separator: " ") }
     static func tail(_ s: String) -> String { isChinese(s) ? String(s.suffix(10)) : s.split(separator: " ").suffix(5).joined(separator: " ") }
+
+    /// The local PDF behind a capture (Preview's document, or a file:// PDF open in a browser), if any.
+    static func pdfPath(_ src: CaptureSource) -> String? {
+        if let f = src.filePath, f.lowercased().hasSuffix(".pdf") { return f }
+        return src.url.flatMap(PDFPageFinder.localPath(fromURL:))
+    }
+
+    /// Without Accessibility: Preview's window title is the PDF's file name, so ask Spotlight for files with
+    /// exactly that name and use the path only when there is one (Casey, 2026-12-15). None or several: nil,
+    /// and the capture has no file or page line. Accessibility, when granted, is asked first and always wins.
+    static func pdfByName(app: String, windowTitle: String, search: (String) -> [String] = spotlight) -> String? {
+        let name = windowTitle.trimmingCharacters(in: .whitespaces)
+        guard app == "Preview", name.lowercased().hasSuffix(".pdf"), !name.contains("/") else { return nil }
+        let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash").path + "/"
+        let hits = Set(search(name).filter {
+            // No check on the file itself: in Downloads, Desktop or Documents that would make macOS ask for
+            // folder access, and this runs on the main thread. Spotlight lists only files that exist.
+            ($0 as NSString).lastPathComponent == name && !$0.hasPrefix(trash)
+        })
+        return hits.count == 1 ? hits.first : nil
+    }
+
+    /// Paths whose file name contains `name`, from Spotlight (mdfind). Gives up after 1.5 s.
+    static func spotlight(_ name: String) -> [String] {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
+        p.arguments = ["-name", name]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        let done = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in done.signal() }
+        guard (try? p.run()) != nil else { return [] }
+        var data = Data()
+        let reader = DispatchQueue(label: "tossover.mdfind")
+        reader.async { data = out.fileHandleForReading.readDataToEndOfFile() }
+        if done.wait(timeout: .now() + 1.5) == .timedOut { p.terminate(); return [] }
+        reader.sync {}
+        return String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
+    }
 
     /// File path of the document shown in that window (Preview, Word, VS Code …).
     /// Needs Accessibility permission; returns nil quietly without it.

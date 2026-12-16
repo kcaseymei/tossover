@@ -19,21 +19,35 @@ struct Shortcut: Codable, Equatable {
 }
 
 enum HotkeyAction: Int, CaseIterable {
-    case copyText = 1, addToTray = 2, newTray = 3
+    case copyText = 1, addToTray = 2, newTray = 3, pasteWhole = 4
 
+    /// ⌃⌥ + a right-hand letter (0.7.0): B = box into the tray, N = new tray, C = copy text.
+    /// ⌃⌥ keeps clear of Chrome and Finder (⌘⇧N is incognito and New Folder there).
     var defaultShortcut: Shortcut {
+        let m = UInt32(controlKey | optionKey)
+        switch self {
+        case .copyText: return Shortcut(code: UInt32(kVK_ANSI_C), mods: m, key: "C")
+        case .addToTray: return Shortcut(code: UInt32(kVK_ANSI_B), mods: m, key: "B")
+        case .newTray: return Shortcut(code: UInt32(kVK_ANSI_N), mods: m, key: "N")
+        case .pasteWhole: return Shortcut(code: UInt32(kVK_ANSI_V), mods: m, key: "V")   // Casey, 2026-12-15
+        }
+    }
+    /// The defaults before 0.7.0 (⇧⌘2, ⇧⌘1, ⇧⌘N).
+    var oldDefaultShortcut: Shortcut {
         let m = UInt32(cmdKey | shiftKey)
         switch self {
         case .copyText: return Shortcut(code: UInt32(kVK_ANSI_2), mods: m, key: "2")
         case .addToTray: return Shortcut(code: UInt32(kVK_ANSI_1), mods: m, key: "1")
         case .newTray: return Shortcut(code: UInt32(kVK_ANSI_N), mods: m, key: "N")
+        case .pasteWhole: return defaultShortcut   // new in 0.7.0: nothing to move
         }
     }
     var title: String {
         switch self {
-        case .copyText: return L("框选识别文字", "Box → copy text")
-        case .addToTray: return L("框选放进收集盘", "Box → add to tray")
-        case .newTray: return L("框选放进新的一盘", "Box → start a new tray")
+        case .copyText: return L("框选复制文字", "Copy text from screen")
+        case .addToTray: return L("放进这一盘", "Add to this tray")
+        case .newTray: return L("新开一盘", "New tray")
+        case .pasteWhole: return MenuText.copyWhole
         }
     }
     var defaultsKey: String { "shortcut.\(rawValue)" }
@@ -57,7 +71,35 @@ final class Hotkeys {
 
     func reset(_ a: HotkeyAction) { UserDefaults.standard.removeObject(forKey: a.defaultsKey) }
 
-    /// "⇧⌘1", or "" when off.
+    /// Once, on the first launch of 0.7.0: users on the old defaults move to the new ones; shortcuts the user
+    /// set themselves stay. Before this, a stored value equal to the old default counts as the old default
+    /// (the app stored nothing for a default, but a user may have typed the same keys back in).
+    /// An action whose new default is already one of the user's own shortcuts keeps its old default instead.
+    static func migrateDefaults(_ d: UserDefaults = .standard) {
+        let flag = "shortcuts.migrated070"
+        guard !d.bool(forKey: flag) else { return }
+        d.set(true, forKey: flag)
+        func stored(_ a: HotkeyAction) -> Shortcut?? {   // nil = nothing stored; .some(nil) = switched off
+            guard let data = d.data(forKey: a.defaultsKey) else { return nil }
+            return .some(try? JSONDecoder().decode(Shortcut.self, from: data))
+        }
+        var onOld: [HotkeyAction] = []
+        for a in HotkeyAction.allCases {
+            switch stored(a) {
+            case .none: onOld.append(a)
+            case .some(let s?) where s == a.oldDefaultShortcut: d.removeObject(forKey: a.defaultsKey); onOld.append(a)
+            default: break
+            }
+        }
+        // The user's own shortcuts, after the clean-up above.
+        let custom = HotkeyAction.allCases.filter { !onOld.contains($0) }.compactMap { stored($0) ?? nil }
+        for a in onOld where custom.contains(a.defaultShortcut) {
+            // An action with no old default (paste whole tray) is switched off rather than clash.
+            d.set(a.oldDefaultShortcut == a.defaultShortcut ? Data() : try? JSONEncoder().encode(a.oldDefaultShortcut), forKey: a.defaultsKey)
+        }
+    }
+
+    /// "⌃⌥B", or "" when off.
     func display(_ a: HotkeyAction) -> String { shortcut(a)?.display ?? "" }
 
     func unregisterAll() {
