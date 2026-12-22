@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      /* TossOver ad v3 storyboard: Topview reference images (s0–s4) and one sketch still per hook frame (s5–s12). Sketches, not final looks. */
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #000; font-family: -apple-system, "SF Pro Display", Inter, sans-serif; }
+      .scene { position: absolute; inset: 0; overflow: hidden; opacity: 0; background: #000; }
+      .card { position: absolute; border-radius: 14px; background: #fbf9f5; box-shadow: 0 20px 50px rgba(0,0,0,.55); overflow: hidden; }
+      .card i { position: absolute; left: 10%; height: 7%; border-radius: 99px; background: #d9d3c9; }
+      .card b { position: absolute; bottom: 12%; width: 9%; background: #3a3631; border-radius: 3px 3px 0 0; }
+      .card b.o { background: #e0763e; }
+      .plane { position: absolute; width: 240px; height: 220px; }
+      .plane svg { width: 100%; height: 100%; display: block; overflow: visible; }
+      .brk { position: absolute; width: 90px; height: 90px; border: 0 solid #fff; }
+      .chart { position: absolute; display: flex; align-items: flex-end; gap: 34px; }
+      .chart span { width: 70px; border-radius: 6px 6px 0 0; background: #4a4540; }
+      .chart span.o { background: #e0763e; }
+      .pane { position: absolute; border-radius: 22px; background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+      .cap { position: absolute; left: 0; right: 0; bottom: 110px; text-align: center; color: #fff; font-family: "New York", Georgia, serif; font-weight: 600; font-size: 74px; letter-spacing: -0.01em; }
+      .cap em { font-style: normal; color: #f08a52; }
+      .tag { position: absolute; left: 50px; top: 40px; color: rgba(255,255,255,.45); font: 600 26px -apple-system, Inter, sans-serif; letter-spacing: .04em; }
+      .sw { position: absolute; top: 340px; width: 300px; height: 400px; border-radius: 28px; }
+      .cursor { position: absolute; width: 60px; height: 60px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="13" data-width="1920" data-height="1080">
+      <div id="sc" class="scene clip" data-start="0" data-duration="13" data-track-index="0" style="opacity:1"></div>
+    </div>
+    <script>
+      const PLANE = '<svg viewBox="0 0 24 22"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></svg>';
+      const CURSOR = '<svg viewBox="0 0 16 16" width="60" height="60"><path d="M3.2 1.1 3.4 13.2l2.9-2.9 2.3 5 1.7-.8-2.3-4.9 4-.3L3.2 1.1z" fill="#1d1b18" stroke="#fff" stroke-width="1" stroke-linejoin="round"/></svg>';
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const sc = document.getElementById("sc");
+      function card(x, y, w, h, rot, kind, op) {
+        let inner = "";
+        if (kind === "chart") inner = [40, 52, 58, 30, 55].map((v, i) => `<b class="${i === 3 ? "o" : ""}" style="left:${14 + i * 15}%;height:${v}%"></b>`).join("");
+        else inner = `<i style="top:16%;width:55%"></i><i style="top:34%;width:75%"></i><i style="top:52%;width:62%"></i><i style="top:70%;width:40%"></i>`;
+        return `<div class="card" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg);opacity:${op ?? 1}">${inner}</div>`;
+      }
+      const plane = (x, y, s, r, extra) => `<div class="plane" style="left:${x}px;top:${y}px;transform:scale(${s}) rotate(${r}deg);${extra || ""}">${PLANE}</div>`;
+      function brackets(x, y, w, h, c) {
+        const b = (l, t, st) => `<div class="brk" style="left:${l}px;top:${t}px;border-color:${c || "#fff"};${st}"></div>`;
+        return b(x, y, "border-left-width:12px;border-top-width:12px;border-top-left-radius:22px") + b(x + w - 90, y, "border-right-width:12px;border-top-width:12px;border-top-right-radius:22px") +
+               b(x, y + h - 90, "border-left-width:12px;border-bottom-width:12px;border-bottom-left-radius:22px") + b(x + w - 90, y + h - 90, "border-right-width:12px;border-bottom-width:12px;border-bottom-right-radius:22px");
+      }
+      const chart = (x, y, blur, sc2) => `<div class="chart" style="left:${x}px;top:${y}px;filter:blur(${blur}px);transform:scale(${sc2 || 1})">${[230, 290, 320, 160, 300].map((h, i) => `<span class="${i === 3 ? "o" : ""}" style="height:${h}px"></span>`).join("")}</div>`;
+      const S = [];
+      // ---- Topview reference images (no text)
+      S.push(`<img src="assets/icon.svg" style="position:absolute;left:660px;top:240px;width:600px;height:600px">`);
+      S.push(plane(840, 430, 3.2, -8));
+      S.push(chart(640, 330, 10) + `<div style="position:absolute;left:590px;top:300px;width:740px;height:440px;border-radius:30px;background:rgba(255,255,255,.04)"></div>`);
+      S.push(card(560, 260, 800, 520, 0, "lines"));
+      S.push(["#000000", "#1b1a18", "#faf8f4", "#f08a52", "#d9622b"].map((c, i) => `<div class="sw" style="left:${190 + i * 320}px;background:${c};border:2px solid rgba(255,255,255,.18)"></div>`).join(""));
+      // ---- Hook A: screenshot blizzard
+      seed = 7; let a1 = "";
+      for (let i = 0; i < 46; i++) { const w = 120 + rnd() * 170; a1 += card(rnd() * 1860 - 60, rnd() * 1000 - 60, w, w * 0.62, rnd() * 70 - 35, rnd() < 0.3 ? "chart" : "lines", 0.35 + rnd() * 0.65); }
+      S.push(`<div class="tag">A · 0.5 s</div>` + a1 + `<div class="cursor" style="left:930px;top:500px">${CURSOR}</div>` + `<div style="position:absolute;left:0;right:0;bottom:0;height:380px;background:linear-gradient(transparent,#000 55%)"></div><div class="cap">One AI question. <em>A dozen screenshots.</em></div>`);
+      let a2 = ""; for (let i = 0; i < 7; i++) a2 += card(760 + i * 3, 380 - i * 7, 400, 250, i * 1.2 - 4, i === 6 ? "chart" : "lines");
+      S.push(`<div class="tag">A · 4 s</div>` + a2 + plane(1260, 230, 1.1, -10) + `<div class="cap">What if it took <em>one?</em></div>`);
+      // ---- Hook B: corners
+      S.push(`<div class="tag">B · 0.5 s</div>` + chart(700, 330, 14) + brackets(560, 180, 800, 560, "rgba(255,255,255,.55)") );
+      S.push(`<div class="tag">B · 4 s</div>` + chart(700, 330, 0) + brackets(600, 250, 720, 460) + `<div style="position:absolute;left:640px;top:280px;width:640px;height:400px;border-radius:18px;box-shadow:0 0 0 3px #f08a52"></div>` + plane(1350, 150, 1.0, -6) + `<div class="cap">Box it. <em>Hand it to AI.</em></div>`);
+      // ---- Hook C: plane relay
+      let c1 = `<div class="pane" style="left:80px;top:160px;width:560px;height:380px;transform:rotate(-4deg)"></div><div class="pane" style="left:1260px;top:110px;width:600px;height:420px;transform:rotate(5deg)"></div><div class="pane" style="left:280px;top:620px;width:520px;height:340px;transform:rotate(3deg)"></div><div class="pane" style="left:1180px;top:600px;width:560px;height:360px;transform:rotate(-3deg)"></div>`;
+      S.push(`<div class="tag">C · 0.5 s</div>` + c1 + plane(830, 420, 0.9, -18));
+      S.push(`<div class="tag">C · 4 s</div>` + c1.replace(/pane"/g, 'pane" ').replace(/opacity/g, "") + card(560, 560, 210, 130, -14, "chart") + card(380, 640, 190, 120, -20, "lines") + plane(700, 280, 2.6, -4) + `<div class="cap">Everything AI needs. <em>One throw.</em></div>`);
+      // ---- Fallback D: code-built (serif question, then the corners close on a blurred chart and a plane leaves)
+      S.push(`<div class="tag">D · 1 s · built in code</div><div style="position:absolute;left:0;right:0;top:390px;text-align:center;color:#fff;font-family:'New York',Georgia,serif;font-weight:600;font-size:96px;line-height:1.15">How many screenshots<br>for <em style="font-style:normal;color:#f08a52">one</em> AI question?</div>`);
+      S.push(`<div class="tag">D · 4 s · built in code</div>` + chart(700, 330, 0) + brackets(600, 250, 720, 460) + plane(1330, 170, 0.9, -6) + `<div class="cap" style="font-size:64px">Box it. Note it. <em>Hand it over.</em></div>`);
+      S.forEach((h, i) => { sc.insertAdjacentHTML("beforeend", `<div class="scene" id="f${i}">${h}</div>`); });
+      const tl = gsap.timeline({ paused: true });
+      S.forEach((_, i) => { tl.set(`#f${i}`, { opacity: 1 }, i); tl.set(`#f${i}`, { opacity: 0 }, i + 0.99); });
+      window.__timelines = window.__timelines || {}; window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

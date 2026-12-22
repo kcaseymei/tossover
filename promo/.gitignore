@@ -6,3 +6,15 @@ render.log
 report-*/renders/
 report-*/**/*.mp4
 report-*/**/*.wav
+
+# Earlier AI-ad rounds stay local; only the latest (ai-ad-v3) goes in (Casey 2026-12-16 rule)
+ai-ad-v1/
+ai-ad-v2/
+# AI-ad renders and clips, Apple fonts and design-kit screenshots, decision-page images and handoff notes stay local (public repo)
+ai-ad-*/**/renders/
+ai-ad-*/**/*.mp4
+ai-ad-*/**/fonts/
+ai-ad-*/macos27-ref/*.jpg
+ai-ad-*/pages-img/
+ai-ad-*/topview-out/
+ai-ad-*/HANDOFF.md

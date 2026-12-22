@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      /* TossOver ad v3, ~29 s: Topview hook (hook A) + code captions, a macOS 27 demo in one take, black end card.
+         The desk is drawn at 960x540 and shown at 2x. macOS 27 look from Apple's UI kit (macos27-ref/SPEC.md),
+         scaled 1512 pt -> 960 px (x0.635): menu bar 28 px, window radius 10 px, menus dark glass, selected row system blue. */
+      :root {
+        --ink: #1d1b18; --muted: #6e6e73; --line: rgba(0,0,0,0.1); --line-strong: rgba(0,0,0,0.16);
+        --accent: #d9622b; --orange: #f08a52; --blue: #0a84ff;
+        --sf: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+        --serif: "New York", Georgia, serif; --mono: "SF Mono", Menlo, monospace;
+      }
+      @font-face { font-family: "New York"; src: url("assets/fonts/NewYork.ttf"); font-weight: 100 900; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #000; font-family: var(--sf); color: var(--ink); }
+      #hookv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+      .scene { position: absolute; inset: 0; overflow: hidden; }
+
+      /* hook captions over the Topview clip */
+      #hookShade { position: absolute; left: 0; right: 0; bottom: 0; height: 420px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.78) 70%); opacity: 0; }
+      .hcap { position: absolute; left: 0; right: 0; bottom: 110px; text-align: center; color: #fff; font-family: var(--serif);
+              font-weight: 600; font-size: 84px; letter-spacing: -0.015em; line-height: 1.1; opacity: 0; }
+      .hcap .w { display: inline-block; }
+      .hcap em { font-style: normal; color: var(--orange); }
+
+      /* camera: #cam moves, #desk is the Mac screen at 2x */
+      #deskWrap { position: absolute; inset: 0; opacity: 0; }
+      #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+      #desk { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform: scale(2); transform-origin: 0 0; overflow: hidden; border-radius: 10px;
+              background: radial-gradient(120% 90% at 70% 10%, #3a3835 0%, #1f1e1c 45%, #121211 100%); }
+
+      /* macOS 27 menu bar, dark */
+      #mbar { position: absolute; left: 0; top: 0; width: 960px; height: 28px; display: flex; align-items: center; gap: 15px; padding: 0 14px;
+              background: rgba(20,20,20,0.42); font-size: 13px; font-weight: 500; color: #fff; z-index: 40; }
+      #mbar .apple { font-size: 15px; width: 14px; text-align: center; }
+      #mbar b { font-weight: 700; }
+      #mbar .r { margin-left: auto; display: flex; align-items: center; gap: 13px; }
+      #mbIcon { width: 28px; height: 22px; border-radius: 6px; display: grid; place-items: center; }
+      #mbIcon svg { width: 17px; height: 17px; }
+      #mbar .ico { width: 18px; height: 18px; display: grid; place-items: center; color: #fff; }
+      #mbar .ico svg { width: 15px; height: 15px; }
+      #halo { position: absolute; width: 90px; height: 60px; border-radius: 50%; background: radial-gradient(closest-side, rgba(240,138,82,.55), rgba(240,138,82,0)); z-index: 39; opacity: 0; }
+
+      /* menus: dark glass, 24 pt rows (15 px at this scale is too small to read, so 21 px), blue selection */
+      .menu { position: absolute; width: 272px; padding: 5px; border-radius: 10px; background: rgba(42,42,44,0.9); color: #fff;
+              box-shadow: 0 0 0 0.5px rgba(255,255,255,.16), 0 0 0 1px rgba(0,0,0,.5), 0 14px 40px rgba(0,0,0,.45); font-size: 13px; z-index: 45; transform-origin: 50% 0; }
+      .menu .it { position: relative; display: flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 6px; white-space: nowrap; }
+      .menu .it span { margin-left: auto; color: rgba(255,255,255,.5); padding-left: 10px; }
+      .menu .it.dim { color: rgba(255,255,255,.45); }
+      .menu .sep { height: 1px; margin: 4px 10px; background: rgba(255,255,255,.1); }
+      .menu .hl { position: absolute; left: 5px; right: 5px; height: 22px; border-radius: 6px; background: var(--blue); opacity: 0; }
+
+      /* windows: white, 16 pt radius, unified toolbar */
+      .win { position: absolute; display: flex; flex-direction: column; background: #fff; border-radius: 10px; overflow: hidden;
+             box-shadow: 0 0 0 0.5px rgba(0,0,0,.8), 0 18px 50px rgba(0,0,0,.45); }
+      .titlebar { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px; flex: none; background: #fff; border-bottom: 1px solid rgba(0,0,0,.06); }
+      .lights { display: flex; gap: 7px; flex: none; }
+      .lights i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+      .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+      .wtitle { flex: 1; color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+      .wtitle small { display: block; color: var(--muted); font-size: 10.5px; font-weight: 500; }
+      .badge { flex: none; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.05); font-size: 11.5px; font-weight: 600; color: #3a3a3c; }
+      .sheet { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+      .sheet h2 { font-weight: 700; font-size: 17px; letter-spacing: -0.02em; line-height: 1.2; }
+      .byline { font-size: 12px; font-weight: 500; color: var(--muted); }
+      .passage { padding: 8px; border-radius: 8px; font-size: 14px; line-height: 1.45; }
+      .passage svg { display: block; width: 100%; height: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.35; }
+      th, td { padding: 4px 6px; text-align: right; border-bottom: 1px solid rgba(0,0,0,.08); }
+      th:first-child, td:first-child { text-align: left; }
+      th { font-size: 11px; font-weight: 600; color: var(--muted); }
+      .is-drop { color: #9a3e16; font-weight: 600; }
+      .mail-from { font-size: 13px; font-weight: 600; }
+      .mail-from span { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 12px; }
+      .mail-subject { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+
+      /* AI chat */
+      .chat-body { flex: 1; display: flex; flex-direction: column; padding: 14px; gap: 10px; background: #fff; }
+      .chat-hello { margin: 40px auto 0; font-family: var(--serif); font-size: 26px; font-weight: 600; color: #1d1b18; letter-spacing: -0.01em; }
+      .composer { margin-top: auto; border: 1px solid #e3e3e6; border-radius: 18px; padding: 10px 12px 8px; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+      .chat-text { min-height: 22px; font-size: 13px; line-height: 1.5; }
+      .pl.gap { height: 8px; }
+      .chat-text .h { font-weight: 700; } .chat-text .nt { color: #9a3e16; } .chat-text .sc { color: var(--muted); }
+      .composer-row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+      .c-plus, .c-send { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; }
+      .c-plus { background: #f2f2f4; color: #6e6e73; } .c-send { background: #e5e5ea; color: #fff; }
+      .atts { display: flex; gap: 6px; margin-bottom: 8px; }
+      .att { position: relative; width: 44px; height: 54px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+      .att .shot { width: 100%; height: 100%; border: 0; border-radius: 0; }
+      .att-n { position: absolute; right: 2px; bottom: 2px; font-size: 9px; font-weight: 700; background: rgba(29,27,24,.72); color: #fff; border-radius: 4px; padding: 0 3px; line-height: 1.4; }
+      .caret { display: inline-block; width: 1.5px; height: 14px; background: var(--ink); vertical-align: -2px; }
+      .shot { position: relative; width: 48px; height: 60px; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 4px; }
+      .shot p { font-family: var(--serif); font-size: 4.5px; line-height: 1.35; }
+      .shot.is-chart { display: flex; align-items: flex-end; padding: 6px 5px 5px; }
+      .shot-bars { display: flex; align-items: flex-end; gap: 2px; width: 100%; height: 100%; }
+      .shot-bars i { display: block; flex: 1 1 0; background: #3f3a34; border-radius: 1px 1px 0 0; }
+      .shot-bars i:nth-child(4) { background: #d9622b; }
+
+      /* the box and the note card (TossOver's own UI) */
+      #boxsvg { position: absolute; left: 0; top: 0; width: 960px; height: 540px; z-index: 30; opacity: 0; overflow: visible; }
+      .strip { position: absolute; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #fffcf8;
+               border: 1px solid rgba(217,98,43,.4); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.35); z-index: 32; opacity: 0; }
+      .ocr { color: var(--muted); font-family: var(--serif); font-size: 14px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .flabel { font-size: 13px; font-weight: 600; color: var(--muted); }
+      .field { position: relative; min-height: 38px; padding: 8px; border: 1px solid #ddd6ca; border-radius: 8px; background: #fff; font-size: 15px; }
+      .field .ph { color: #a79f93; } .field .val { position: absolute; left: 8px; top: 8px; opacity: 0; }
+      .field .val .tx { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; }
+      .picks { display: flex; flex-wrap: wrap; gap: 6px; }
+      .picks b { font-weight: 400; border: 1px solid var(--line-strong); background: #faf8f4; border-radius: 999px; padding: 3px 8px; font-size: 12px; line-height: 1.3; }
+      .strip-actions { display: flex; gap: 6px; }
+      .btn { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 34px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; flex: 1; padding: 0 4px; }
+      .btn kbd { font-family: inherit; font-size: 11px; line-height: 1.3; padding: 0 4px; border: 1px solid rgba(29,27,24,.14); border-radius: 4px; background: rgba(255,255,255,.6); }
+      .btn.hand { background: var(--orange); color: var(--ink); }
+      .btn.ghost { background: #fff; border: 1px solid #ddd6ca; }
+
+      /* floating button: dark disc, white corners, orange plane */
+      #dot { position: absolute; left: 922px; top: 246px; width: 30px; height: 30px; z-index: 35; }
+      #dot .disc { position: absolute; inset: 0; border-radius: 50%; background: #1b1a18; box-shadow: 0 1.5px 4px rgba(0,0,0,.5), inset 0 0 0 0.5px rgba(255,255,255,.3); }
+      #dot svg { position: absolute; inset: 0; width: 30px; height: 30px; overflow: visible; }
+
+      /* the plane that carries captures */
+      #flyBox { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 46; opacity: 0; }
+      #flyP { position: absolute; left: -24px; top: -22px; width: 48px; height: 44px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+      #flyP svg, #endPlane svg { width: 100%; height: 100%; display: block; }
+      #flySnap { position: absolute; left: 0; top: 22px; transform-origin: 0 0; }
+      #flySnap .pic, #snaps .pic { width: 150px; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 6px; font-size: 7px; line-height: 1.3; box-shadow: 0 6px 14px rgba(0,0,0,.3); transform: translateX(-50%); }
+      #flySnap .pic svg { display: block; width: 100%; height: auto; }
+      #snaps { display: none; }
+      #endPlane { position: absolute; left: 0; top: 0; width: 60px; height: 55px; margin: -27px 0 0 -30px; z-index: 80; opacity: 0; }
+      #cursor { position: absolute; left: 0; top: 0; width: 22px; height: 22px; z-index: 50; }
+      #cursor svg { position: absolute; left: 0; top: 0; width: 22px; height: 22px; overflow: visible; }
+
+      /* demo captions */
+      .cap { position: absolute; left: 80px; right: 80px; bottom: 70px; text-align: center; z-index: 70; opacity: 0; }
+      .cap span { display: inline-block; padding: 16px 30px; border-radius: 20px; background: rgba(12,12,12,0.88); color: #fff;
+                  box-shadow: 0 0 0 1px rgba(255,255,255,.08); font-size: 54px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.18; font-family: var(--serif); }
+      .cap span em { font-style: normal; color: var(--orange); }
+      .keys { position: absolute; left: 0; right: 0; bottom: 70px; display: flex; justify-content: center; gap: 16px; z-index: 72; opacity: 0; }
+      .keys .key { min-width: 110px; height: 110px; padding: 0 22px; border-radius: 22px; background: #f5f5f7; color: #1d1b18; font-size: 60px; font-weight: 600;
+                   display: grid; place-items: center; box-shadow: 0 8px 0 #b9b9be, 0 14px 30px rgba(0,0,0,.5); }
+
+      /* design app: layers list + a phone mock with the two problems (button too low, label hard to read) */
+      .canvas { flex: 1; display: flex; background: #ececef; }
+      .layers { width: 72px; flex: none; background: #f7f7f8; border-right: 1px solid rgba(0,0,0,.06); padding: 10px 8px; font-size: 10px; color: #3a3a3c; display: flex; flex-direction: column; gap: 7px; }
+      .layers .lh { font-weight: 700; color: var(--muted); font-size: 9.5px; } .layers .on { color: var(--blue); font-weight: 600; }
+      .art { flex: 1; display: grid; place-items: center; }
+      .phone { width: 150px; height: 262px; border-radius: 22px; background: #fff; border: 1px solid #d6d6db; box-shadow: 0 6px 18px rgba(0,0,0,.08); padding: 30px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+      .ph-h { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+      .ph-in { height: 26px; border: 1px solid #dcdce0; border-radius: 7px; font-size: 10px; color: #a1a1a6; padding: 6px 8px; }
+      .ph-btn { margin-top: auto; height: 28px; border-radius: 8px; background: #f6c9ad; color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+      .mphone { width: 64px; height: 108px; margin: 0 auto; border-radius: 10px; border: 1px solid #d6d6db; padding: 12px 6px 6px; display: flex; flex-direction: column; gap: 4px; }
+      .mphone b { font-size: 7px; } .mphone i { display: block; height: 10px; border: 1px solid #dcdce0; border-radius: 3px; } .mphone u { display: block; margin-top: auto; height: 11px; border-radius: 3px; background: #f6c9ad; }
+      .tphone { width: 26px; height: 44px; margin: 0 auto; border: 1px solid #d6d6db; border-radius: 5px; padding: 6px 3px 3px; display: flex; flex-direction: column; gap: 2px; }
+      .tphone i { display: block; height: 4px; border: 1px solid #dcdce0; border-radius: 1px; } .tphone u { display: block; margin-top: auto; height: 5px; border-radius: 1px; background: #f6c9ad; }
+      .shot.is-phone { padding: 4px 0; }
+      /* team chat */
+      .msgrow { display: flex; gap: 8px; }
+      .av { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #5b6bd6; color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+      .small { font-size: 12.5px; color: #3a3a3c; padding-top: 0; }
+
+      /* quick cut: three more uses, one second each (drawn at 600x320, shown at 2x) */
+      #quick { position: absolute; inset: 0; opacity: 0; z-index: 60; background: radial-gradient(120% 90% at 70% 10%, #3a3835 0%, #1f1e1c 45%, #121211 100%); }
+      .qs { position: absolute; left: 240px; top: 80px; width: 1440px; height: 768px; opacity: 0; }
+      .qin { position: absolute; left: 0; top: 0; width: 600px; height: 320px; transform: scale(2.4); transform-origin: 0 0; }
+      .qin .win { left: 0; top: 0; width: 600px; height: 320px; }
+      .qa { position: absolute; }
+      .qbox { position: absolute; border: 1.5px solid #d9622b; border-radius: 5px; background: rgba(217,98,43,.07); clip-path: inset(0 100% 100% 0); }
+      .qnote { position: absolute; padding: 5px 11px; border-radius: 999px; background: #fffcf8; border: 1px solid rgba(217,98,43,.55); font-size: 13px; font-weight: 600; color: var(--ink); box-shadow: 0 6px 16px rgba(0,0,0,.22); opacity: 0; white-space: nowrap; }
+      .qnote small { color: var(--muted); font-weight: 500; margin-right: 6px; }
+      .qp { position: absolute; width: 22px; height: 20px; opacity: 0; } .qp svg { width: 100%; height: 100%; display: block; }
+      .gl { height: 7px; border-radius: 4px; background: #e6e3de; margin-top: 9px; }
+      .spec { border: 1px solid #e3e3e6; border-radius: 10px; padding: 12px 14px; }
+      .spec h4 { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+      .spec p { display: flex; justify-content: space-between; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
+      .spec p span { color: var(--muted); }
+      .fl { display: flex; align-items: center; gap: 16px; height: 46px; padding: 0 14px; border-bottom: 1px solid rgba(0,0,0,.07); font-size: 14px; }
+      .fl b { width: 120px; } .fl span { flex: 1; color: var(--muted); font-size: 12.5px; } .fl em { font-style: normal; font-weight: 700; }
+
+      /* ending A: back to the menu bar, the TossOver menu shows the name and the link */
+      #deskDim { position: absolute; inset: 0; background: rgba(0,0,0,.6); z-index: 38; opacity: 0; }
+      #endMenu { position: absolute; width: 268px; padding: 12px 12px 12px; border-radius: 12px; background: rgba(42,42,44,0.94); color: #fff; z-index: 45; opacity: 0; transform-origin: 50% 0;
+                 box-shadow: 0 0 0 0.5px rgba(255,255,255,.16), 0 0 0 1px rgba(0,0,0,.5), 0 14px 40px rgba(0,0,0,.45); }
+      #endMenu .row { display: flex; align-items: center; gap: 9px; }
+      #endMenu img { width: 34px; height: 34px; }
+      #emName { font-size: 23px; font-weight: 800; letter-spacing: -0.03em; }
+      #emLine { margin-top: 9px; font-size: 11px; font-weight: 500; color: #d8d2c8; }
+      #emUrl { margin-top: 10px; display: inline-block; white-space: nowrap; padding: 5px 10px; border-radius: 999px; background: var(--orange); color: #1d1b18; font-size: 10.5px; font-weight: 700; }
+
+      /* ending B: back to the hook's card stack, the plane lands on it */
+      #bookend { position: absolute; inset: 0; z-index: 75; opacity: 0; }
+      #hookLast { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+      #bkText { position: absolute; left: 0; right: 0; top: 150px; text-align: center; }
+      #bkName { display: inline-block; font-size: 120px; font-weight: 800; letter-spacing: -0.04em; color: #fff; }
+      #bkLine { margin-top: 10px; font-family: var(--serif); font-size: 46px; font-weight: 600; color: #e9e2d6; }
+      #bkUrl { position: absolute; left: 0; right: 0; top: 930px; text-align: center; opacity: 0; }
+      #bkUrl span { display: inline-block; padding: 14px 32px; border-radius: 999px; background: var(--orange); color: #1d1b18; font-size: 38px; font-weight: 700; }
+
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="32.4" data-width="1920" data-height="1080">
+      <!-- 1. hook: Topview clip (sound dropped), captions in code -->
+      <video id="hookv" class="clip" src="assets/hook-a.mp4" muted playsinline data-start="0" data-duration="5" data-track-index="0"></video>
+
+      <div id="s1" class="scene clip" data-start="0" data-duration="32.4" data-track-index="1">
+        <div id="hookShade"></div>
+        <div id="h1" class="hcap"><span class="w">One</span> <span class="w">AI</span> <span class="w">question.</span> <span class="w"><em>A</em></span> <span class="w"><em>dozen</em></span> <span class="w"><em>screenshots.</em></span></div>
+        <div id="h2" class="hcap"><span class="w">What</span> <span class="w">if</span> <span class="w">it</span> <span class="w">took</span> <span class="w"><em>one?</em></span></div>
+
+        <!-- 2. the Mac (macOS 27) -->
+        <div id="deskWrap"><div id="cam"><div id="desk">
+          <div id="mbar"><span class="apple"></span><b>Design</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+            <div class="r">
+              <div id="mbIcon"><svg viewBox="0 0 24 24"><path d="M8.5,8 H4.5 V12 M4.5,16 V20 H8.5 M12.5,20 H16.5 V16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><g id="mbPlane" transform="translate(10.2,1.3) scale(.56)"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7 12.9,19.7" fill="#fff"/></g></svg></div>
+              <span class="ico"><svg viewBox="0 0 16 16"><path d="M1.5 6a9 9 0 0 1 13 0M4 8.7a5.4 5.4 0 0 1 8 0M6.5 11.3a2 2 0 0 1 3 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+              <span class="ico"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+              <span class="ico"><svg viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1.5" y="9" width="13" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="11.5" cy="5" r="1.2" fill="currentColor"/><circle cx="4.5" cy="11" r="1.2" fill="currentColor"/></svg></span>
+              <span>Mon Dec 22&nbsp;&nbsp;9:41 AM</span></div>
+          </div>
+          <div id="halo"></div>
+
+          <!-- design app window -->
+          <div id="wm" class="win" style="left:40px; top:52px; width:300px; height:344px;">
+            <div class="titlebar"><span class="lights"><i></i><i></i><i></i></span><span class="wtitle">Sign-up screen · v3<small>Design</small></span><span class="badge">Share</span></div>
+            <div class="canvas">
+              <div class="layers"><p class="lh">LAYERS</p><p>Sign-up</p><p>Title</p><p>Email</p><p>Password</p><p class="on">Button</p></div>
+              <div class="art"><div id="rPhone" class="phone"><p class="ph-h">Create account</p><div class="ph-in">Email</div><div class="ph-in">Password</div><div class="ph-btn">Sign up</div></div></div>
+            </div>
+          </div>
+
+          <!-- team chat window -->
+          <div id="wl" class="win" style="left:366px; top:52px; width:480px; height:200px;">
+            <div class="titlebar"><span class="lights"><i></i><i></i><i></i></span><span class="wtitle"># design-review<small>Team chat</small></span></div>
+            <div class="sheet">
+              <div class="msgrow"><span class="av">AK</span><p class="mail-from">Alex Kim <span>Design lead · 9:38</span></p></div>
+              <p id="rAsk" class="passage">The Sign up button sits too low, and the label is hard to read. Can we fix it before Friday?</p>
+              <p class="passage small">Mock is in the design file.</p>
+            </div>
+          </div>
+
+
+          <div id="wc2" class="win" style="left:40px; top:40px; width:520px; height:480px; z-index:24; opacity:0;">
+            <div class="titlebar"><span class="lights"><i></i><i></i><i></i></span><span class="wtitle">New chat<small>AI chat</small></span><span class="badge">any chat site</span></div>
+            <div class="chat-body">
+              <p class="chat-hello">How can I help?</p>
+              <div id="comp2" class="composer">
+                <div class="atts">
+                  <div id="att1" class="att"><div class="shot is-phone"><div class="tphone"><i></i><i></i><u></u></div></div><span class="att-n">1</span></div>
+                  <div id="att2" class="att"><div class="shot"><p>The Sign up button sits too low, and the label is hard to read.</p></div><span class="att-n">2</span></div>
+                </div>
+                <div class="chat-text">
+                  <div class="pl h">## Item 1 · Design · Sign-up screen · v3</div>
+                  <div class="pl">Create account · Email · Password · Sign up</div>
+                  <div class="pl nt">Note: Review this screen</div>
+                  <div class="pl sc">(Screenshot: attached image 1)</div>
+                  <div class="pl gap"></div>
+                  <div class="pl h">## Item 2 · Team chat · Alex Kim</div>
+                  <div class="pl">The Sign up button sits too low, and the label is hard to read. Can we fix it before Friday?</div>
+                  <div class="pl nt">Note: Apply this feedback</div>
+                  <div class="pl sc">(Screenshot: attached image 2)</div>
+                </div>
+                <div class="composer-row"><span class="c-plus">+</span><span class="c-send">↑</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TossOver menu from the menu bar (menus.swift) -->
+          <div id="menu1" class="menu" style="left:600px; top:30px; opacity:0;">
+            <div class="hl" id="hl1"></div>
+            <div class="it">Copy text from screen<span>⌃⌥C</span></div>
+            <div class="it" id="mi1">Add to this tray<span>⌃⌥B</span></div>
+            <div class="it">New tray<span>⌃⌥N</span></div>
+            <div class="it">Copy whole tray (text + screenshots)<span>⌃⌥V</span></div>
+            <div class="sep"></div>
+            <div class="it dim">This tray: Sign-up screen review (0)</div>
+            <div class="it">Hand to AI</div>
+            <div class="it">Recent trays<span>▸</span></div>
+            <div class="sep"></div>
+            <div class="it">Settings…</div>
+            <div class="it">Quit TossOver</div>
+          </div>
+
+          <div id="menu2" class="menu" style="left:600px; top:200px; opacity:0;">
+            <div class="hl" id="hl2"></div>
+            <div class="it">Copy text from screen<span>⌃⌥C</span></div>
+            <div class="it" id="mi2">Add to this tray<span>⌃⌥B</span></div>
+            <div class="it">New tray<span>⌃⌥N</span></div>
+            <div class="it">Copy whole tray (text + screenshots)<span>⌃⌥V</span></div>
+            <div class="sep"></div>
+            <div class="it dim">This tray: Sign-up screen review (1)</div>
+            <div class="it">Hand to AI</div>
+            <div class="it">Recent trays<span>▸</span></div>
+            <div class="sep"></div>
+            <div class="it">Hide floating button</div>
+          </div>
+
+          <!-- boxing overlay: screen dims, one crisp box -->
+          <svg id="boxsvg" viewBox="0 0 960 540">
+            <defs><mask id="hole"><rect x="-20" y="-20" width="1000" height="580" fill="#fff"/><rect id="holeR" x="0" y="0" width="1" height="1" rx="4" fill="#000"/></mask></defs>
+            <rect x="-20" y="-20" width="1000" height="580" fill="rgba(0,0,0,0.45)" mask="url(#hole)"/>
+            <rect id="boxR" x="0" y="0" width="1" height="1" rx="4" fill="rgba(217,98,43,0.08)" stroke="#d9622b" stroke-width="1.5"/>
+          </svg>
+
+          <!-- note strips -->
+          <div id="strip1" class="strip">
+            <p class="ocr">Create account · Email · Password · Sign up</p>
+            <p class="flabel">Note</p>
+            <div class="field"><span class="ph" id="ph1">Add a note</span><span class="val" id="val1"><span class="tx" id="tx1">Review this screen</span><span class="caret" id="car1"></span></span></div>
+            <p class="flabel">Quick notes</p>
+            <div class="picks"><b>Review this screen</b><b>What looks off?</b><b>Apply this feedback</b><b>Draft a reply</b></div>
+            <div class="strip-actions"><div id="add1" class="btn hand">Add to this tray <kbd>⌃⌥B</kbd></div><div class="btn ghost">Copy text <kbd>⌃⌥C</kbd></div></div>
+          </div>
+          <div id="strip2" class="strip">
+            <p class="ocr">The Sign up button sits too low, and the label is hard to read.</p>
+            <p class="flabel">Note</p>
+            <div class="field"><span class="ph" id="ph2">Add a note</span><span class="val" id="val2"><span class="tx" id="tx2">Apply this feedback</span><span class="caret" id="car2"></span></span></div>
+            <p class="flabel">Quick notes</p>
+            <div class="picks"><b>Review this screen</b><b>What looks off?</b><b>Apply this feedback</b><b>Draft a reply</b></div>
+            <div class="strip-actions"><div id="add2" class="btn hand">Add to this tray <kbd>⌃⌥B</kbd></div><div class="btn ghost">Copy text <kbd>⌃⌥C</kbd></div></div>
+          </div>
+
+          <!-- floating button -->
+          <div id="dot"><div class="disc"></div>
+            <svg viewBox="0 0 30 30"><path d="M10.1,9.7 L6.3,9.7 L6.3,13.5 M10.1,23.7 L6.3,23.7 L6.3,19.9 M16.6,23.7 L20.4,23.7 L20.4,19.9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <g id="plane"><g transform="translate(11.6,3.5) scale(0.62)"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></g></g></svg>
+          </div>
+
+          <!-- what the plane carries home -->
+          <div id="snaps" class="msg">
+            <div class="pic" style="width:90px"><div class="mphone"><b>Create account</b><i></i><i></i><u></u></div></div>
+            <div class="pic" style="width:130px"><p><b>Alex Kim</b> · Design lead</p><p>The Sign up button sits too low, and the label is hard to read. Can we fix it before Friday?</p></div>
+          </div>
+
+          <div id="deskDim"></div>
+          <div id="endMenu"><div class="row"><img src="assets/icon.svg" alt="" /><span id="emName">TossOver</span></div>
+            <p id="emLine">Box it, add a note, hand it to any AI.</p><span id="emUrl">Free for Mac · kcaseymei.github.io/tossover</span></div>
+          <div id="flyBox"><div id="flySnap"></div><div id="flyP"><svg viewBox="0 0 24 22"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></svg></div></div>
+          <div id="cursor">
+            <svg id="arrow" viewBox="0 0 16 16"><path d="M3.2 1.1 3.4 13.2l2.9-2.9 2.3 5 1.7-.8-2.3-4.9 4-.3L3.2 1.1z" fill="#1d1b18" stroke="#fff" stroke-width="1" stroke-linejoin="round"/></svg>
+            <svg id="cross" viewBox="0 0 22 22" style="opacity:0"><path d="M11 0v8M11 14v8M0 11h8M14 11h8" stroke="#fff" stroke-width="3.2"/><path d="M11 0v8M11 14v8M0 11h8M14 11h8" stroke="#1d1b18" stroke-width="1.4"/></svg>
+          </div>
+        </div></div></div>
+
+        <!-- quick cut: more things worth a human look -->
+        <div id="quick">
+          <div class="qs" id="q1"><div class="qin"><div class="win"><div class="titlebar"><span class="lights"><i></i><i></i><i></i></span><span class="wtitle">Lecture 7 · Cells.pdf<small>Preview</small></span></div></div>
+            <div class="qa" style="left:30px; top:62px; width:300px;"><p style="font-size:17px; font-weight:700;">7.2 Membrane transport</p><div class="gl" style="width:96%"></div><div class="gl" style="width:88%"></div><div class="gl" style="width:93%"></div><div class="gl" style="width:70%"></div><div class="gl" style="width:90%"></div><div class="gl" style="width:84%"></div><div class="gl" style="width:60%"></div></div>
+            <svg class="qa" style="left:366px; top:60px; width:200px; height:196px;" viewBox="0 0 200 196"><ellipse cx="100" cy="96" rx="88" ry="78" fill="#f4efe6" stroke="#7d6b55" stroke-width="3"/><ellipse cx="100" cy="96" rx="30" ry="26" fill="#d9cdb8" stroke="#7d6b55" stroke-width="2"/><circle cx="48" cy="70" r="9" fill="#e3b08f"/><circle cx="150" cy="124" r="9" fill="#e3b08f"/><circle cx="62" cy="136" r="6" fill="#b7c7a3"/><path d="M10 40 L40 58" stroke="#d9622b" stroke-width="3" marker-end="url(#ar)"/><path d="M190 150 L160 134" stroke="#d9622b" stroke-width="3"/><text x="100" y="190" text-anchor="middle" font-size="11" fill="#6e6e73" font-family="-apple-system, sans-serif">Fig. 7.4</text></svg>
+            <div class="qbox" style="left:356px; top:52px; width:220px; height:214px;"></div>
+            <div class="qnote" style="left:356px; top:276px;"><small>Note</small>Explain this figure</div>
+            <div class="qp" style="left:520px; top:280px;"><svg viewBox="0 0 24 22"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></svg></div></div></div>
+          <div class="qs" id="q2"><div class="qin"><div class="win"><div class="titlebar"><span class="lights"><i></i><i></i><i></i></span><span class="wtitle">Compare · 2 tabs<small>Safari</small></span></div></div>
+            <div class="qa spec" style="left:30px; top:62px; width:255px;"><h4>Laptop Air 13</h4><p><span>Weight</span>1.2 kg</p><p><span>Battery</span>18 h</p><p><span>Screen</span>13.6 in</p><p><span>Price</span><b>$999</b></p></div>
+            <div class="qa spec" style="left:315px; top:62px; width:255px;"><h4>Laptop Pro 14</h4><p><span>Weight</span>1.6 kg</p><p><span>Battery</span>22 h</p><p><span>Screen</span>14.2 in</p><p><span>Price</span><b>$1,599</b></p></div>
+            <div class="qbox" style="left:22px; top:54px; width:556px; height:200px;"></div>
+            <div class="qnote" style="left:22px; top:264px;"><small>Note</small>Which fits me?</div>
+            <div class="qp" style="left:170px; top:268px;"><svg viewBox="0 0 24 22"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></svg></div></div></div>
+          <div class="qs" id="q3"><div class="qin"><div class="win"><div class="titlebar"><span class="lights"><i></i><i></i><i></i></span><span class="wtitle">Flights · SFO → JFK, Fri<small>Safari</small></span></div></div>
+            <div class="qa" style="left:30px; top:58px; width:540px;"><div class="fl"><b>7:05 → 15:40</b><span>Nonstop · 5h 35m</span><em>$312</em></div><div class="fl"><b>9:20 → 18:15</b><span>1 stop · 5h 55m</span><em>$248</em></div><div class="fl"><b>12:10 → 20:45</b><span>Nonstop · 5h 35m</span><em>$289</em></div><div class="fl"><b>16:30 → 00:55</b><span>Nonstop · 5h 25m</span><em>$335</em></div></div>
+            <div class="qbox" style="left:22px; top:52px; width:556px; height:198px;"></div>
+            <div class="qnote" style="left:22px; top:262px;"><small>Note</small>Pick the best one</div>
+            <div class="qp" style="left:180px; top:266px;"><svg viewBox="0 0 24 22"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></svg></div></div></div>
+        </div>
+
+        <!-- ending B: the hook's card stack again -->
+        <div id="bookend"><img id="hookLast" src="assets/hook-last.jpg" alt="" />
+          <div id="bkText"><div id="bkName">TossOver</div><div id="bkLine">Box it, add a note, hand it to any AI.</div></div>
+          <div id="bkUrl"><span>Free for Mac · kcaseymei.github.io/tossover</span></div>
+        </div>
+        <div id="endPlane"><svg viewBox="0 0 24 22"><polygon points="21.5,2.5 2.8,9.6 9.8,12.7" fill="#f08a52"/><polygon points="21.5,2.5 9.8,12.7 12.9,19.7" fill="#c9662f"/></svg></div>
+        <div id="c2" class="cap"><span>TossOver lives in your <em>menu bar</em>.</span></div>
+        <div id="c3" class="cap"><span>Or use the floating button. <em>Drag it anywhere.</em></span></div>
+        <div id="c3b" class="cap"><span>Click it for <em>the same actions</em>, right where you work.</span></div>
+        <div id="c4" class="cap"><span>One paste: <em>every note, every screenshot</em>.</span></div>
+        <div id="c5" class="cap"><span>Anything worth <em>a second look</em>.</span></div>
+        <div id="kB" class="keys"><div class="key">⌃</div><div class="key">⌥</div><div class="key">B</div></div>
+        <div id="kV" class="keys"><div class="key">⌃</div><div class="key">⌥</div><div class="key">V</div></div>
+      </div>
+
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      const desk = document.getElementById("desk");
+      function pos(el) {
+        if (typeof el === "string") el = document.querySelector(el);
+        let x = 0, y = 0, e = el;
+        while (e && e !== desk) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+        return { x, y, w: el.offsetWidth, h: el.offsetHeight, cx: x + el.offsetWidth / 2, cy: y + el.offsetHeight / 2 };
+      }
+      // camera: logical point (lx, ly) at the frame centre, zoom z (1 = the whole 960x540 desk)
+      function camAt(lx, ly, z) {
+        if (z >= 1) { const hw = 480 / z, hh = 270 / z; lx = Math.min(Math.max(lx, hw), 960 - hw); ly = Math.min(Math.max(ly, hh), 540 - hh); }
+        return { x: 960 - lx * 2 * z, y: 540 - ly * 2 * z, scale: z };
+      }
+      const cam = (t, lx, ly, z, d, ease) => tl.to("#cam", { ...camAt(lx, ly, z), duration: d, ease: ease || "power2.inOut" }, t);
+      const camSet = (t, lx, ly, z) => tl.set("#cam", camAt(lx, ly, z), t);
+      const move = (t, lx, ly, d, ease) => tl.to("#cursor", { x: lx - 2, y: ly - 1, duration: d, ease: ease || "power2.inOut" }, t);
+      function press(t, sel) { tl.to("#cursor", { scale: 0.85, duration: 0.07, yoyo: true, repeat: 1, transformOrigin: "10% 10%" }, t);
+        if (sel) tl.to(sel, { scale: 0.95, duration: 0.07, yoyo: true, repeat: 1 }, t); }
+      function caption(id, t, hold) { tl.fromTo(id, { opacity: 0, y: 16, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.25, ease: "expo.out" }, t);
+        tl.to(id, { opacity: 0, filter: "blur(6px)", duration: 0.18, ease: "power2.in" }, t + hold); }
+      function keys(id, t) { tl.fromTo(id, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.3, ease: "expo.out" }, t);
+        tl.to(id + " .key", { y: 8, duration: 0.08, yoyo: true, repeat: 1, stagger: 0.07 }, t + 0.35);
+        tl.to(id, { opacity: 0, duration: 0.18 }, t + 0.85); }
+      const boxTo = (t, r, d, ease) => tl.to(["#holeR", "#boxR"], { attr: { x: r.x, y: r.y, width: r.w, height: r.h }, duration: d, ease: ease || "none" }, t);
+      const boxSet = (t, r) => tl.set(["#holeR", "#boxR"], { attr: { x: r.x, y: r.y, width: r.w, height: r.h } }, t);
+      function typeNote(t, tx, car, ph, val, d) {
+        const el = document.querySelector(tx), w = el.scrollWidth, n = el.textContent.length;
+        gsap.set(tx, { width: 0 });
+        tl.set(ph, { opacity: 0 }, t); tl.set(val, { opacity: 1 }, t);
+        tl.to(tx, { width: w * 0.45, duration: d * 0.4, ease: "steps(" + Math.round(n * 0.45) + ")" }, t);
+        tl.to(tx, { width: w, duration: d * 0.6, ease: "steps(" + Math.round(n * 0.55) + ")" }, t + d * 0.45);
+        tl.to(car, { opacity: 0, duration: 0.01, yoyo: true, repeat: 5, repeatDelay: 0.25 }, t + d + 0.05);
+      }
+      // box a region: crosshair, the camera trails the cursor while the box grows, note card under it
+      function boxing(t, box, strip, cx, cy, z) {
+        tl.set("#arrow", { opacity: 0 }, t); tl.set("#cross", { opacity: 1 }, t);
+        tl.to("#cursor", { x: box.x - 11, y: box.y - 11, duration: 0.5, ease: "power2.inOut" }, t);
+        cam(t, box.x + box.w * 0.3, box.y + 30, z + 0.25, 0.55);
+        boxSet(t, { x: box.x, y: box.y, w: 1, h: 1 });
+        tl.to("#boxsvg", { opacity: 1, duration: 0.25 }, t + 0.05);
+        tl.to("#cursor", { x: box.x + box.w - 11, y: box.y + box.h - 11, duration: 0.75, ease: "power1.inOut" }, t + 0.6);
+        boxTo(t + 0.6, box, 0.75, "power1.inOut");
+        cam(t + 0.7, cx, cy, z, 0.85, "power2.out");
+        tl.fromTo(strip, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.4, ease: "expo.out" }, t + 1.4);
+        tl.set("#cross", { opacity: 0 }, t + 1.45); tl.set("#arrow", { opacity: 1 }, t + 1.45);
+      }
+      // the plane leaves its home when "Add to this tray" is chosen, while you box
+      function planeLeave(T, hide, fx, fy, tx, ty) {
+        tl.set(hide, { opacity: 0 }, T);
+        tl.set("#flySnap", { opacity: 0 }, T);
+        tl.set("#flyBox", { x: fx, y: fy, opacity: 1 }, T);
+        tl.set("#flyP", { rotation: -95, scale: 0.7 }, T);
+        tl.to("#flyBox", { x: tx, duration: 0.6, ease: "power2.in" }, T);
+        tl.to("#flyBox", { y: ty, duration: 0.6, ease: "power1.out" }, T);
+        tl.to("#flyP", { scale: 0.4, duration: 0.6, ease: "power2.in" }, T);
+        tl.to("#flyBox", { opacity: 0, duration: 0.2 }, T + 0.45);
+      }
+      // once the capture is added, the plane swoops in, picks it up and lands back home
+      const snapSrc = document.querySelectorAll("#snaps .pic");
+      function planeHome(T, box, k, hx, hy, show, bump, camTo) {
+        const bx = box.x + box.w / 2, by = box.y + box.h / 2, top = Math.min(hy, by) - 70;
+        cam(T, camTo[0], camTo[1], camTo[2], 0.45, "power2.inOut");
+        tl.call(() => { const sn = document.getElementById("flySnap"); sn.innerHTML = ""; sn.appendChild(snapSrc[k].cloneNode(true)); }, null, T);
+        tl.set("#flySnap", { opacity: 0, scale: 1 }, T);
+        tl.set("#flyBox", { x: bx - 60, y: by - 110, opacity: 0 }, T + 0.15);
+        tl.set("#flyP", { rotation: 40, scale: 0.6 }, T + 0.15);
+        tl.to("#flyBox", { opacity: 1, duration: 0.12 }, T + 0.15);
+        tl.to("#flyBox", { x: bx, y: by, duration: 0.4, ease: "power2.out" }, T + 0.15);
+        tl.to("#flyP", { scale: 1, duration: 0.4, ease: "power2.out" }, T + 0.15);
+        tl.fromTo("#flySnap", { opacity: 0, scale: 1.6 }, { opacity: 1, scale: 0.75, duration: 0.25, ease: "power3.out" }, T + 0.55);
+        tl.to("#flyP", { rotation: 15, duration: 0.2, ease: "power2.inOut" }, T + 0.55);
+        tl.to("#flyBox", { x: hx, duration: 0.45, ease: "power2.inOut" }, T + 0.75);
+        tl.to("#flyBox", { y: top, duration: 0.22, ease: "power1.out" }, T + 0.75);
+        tl.to("#flyBox", { y: hy, duration: 0.23, ease: "power1.in" }, T + 0.97);
+        tl.to("#flySnap", { scale: 0.2, opacity: 0, duration: 0.2, ease: "power2.in" }, T + 1.0);
+        tl.to("#flyP", { scale: 0.45, duration: 0.25, ease: "power2.in" }, T + 0.95);
+        tl.set("#flyBox", { opacity: 0 }, T + 1.2);
+        tl.set(show, { opacity: 1 }, T + 1.2);
+        tl.to(bump, { scale: 1.3, duration: 0.1, ease: "power2.out", yoyo: true, repeat: 1 }, T + 1.2);
+      }
+
+      // ---- positions
+      const ENDING = "menubar"; // "menubar" (A) or "bookend" (B)
+      const phone = pos("#rPhone"), ask = pos("#rAsk"), dot = pos("#dot"), mb = pos("#mbIcon");
+      const pad = 6;
+      const box1 = { x: phone.x - pad, y: phone.y - pad, w: phone.w + pad * 2, h: phone.h + pad * 2 };
+      const box2 = { x: ask.x - pad, y: ask.y - pad, w: ask.w + pad * 2, h: ask.h + pad * 2 };
+      gsap.set("#strip1", { left: box1.x + box1.w + 12, top: box1.y + 20, width: 290 });
+      gsap.set("#strip2", { left: box2.x, top: box2.y + box2.h + 8, width: 290 });
+      gsap.set("#menu1", { left: Math.min(mb.x - 8, 960 - 280), top: 31 });
+      gsap.set("#menu2", { left: dot.x - 282, top: dot.y - 4 });
+      gsap.set("#endMenu", { left: Math.min(mb.x - 12, 960 - 276), top: 33 });
+      const st1 = pos("#strip1"), s2b = pos("#strip2").y + pos("#strip2").h;
+      gsap.set("#halo", { left: mb.cx - 45, top: mb.cy - 30 });
+
+      // ---- initial state
+      gsap.set("#cursor", { x: mb.cx + 70, y: mb.cy + 90 });
+      gsap.set("#menu1", { scaleY: 0.9 });
+      gsap.set(".pl", { opacity: 0 });
+      gsap.set(["#att1", "#att2"], { opacity: 0, scale: 0.6 });
+      camSet(0, mb.cx - 30, mb.cy + 50, 3.4);
+
+      // 1. hook (0–5): the Topview clip; two lines in New York, word by word
+      tl.to("#hookShade", { opacity: 1, duration: 0.5 }, 0.3);
+      const w1 = gsap.utils.toArray("#h1 .w"), w2 = gsap.utils.toArray("#h2 .w");
+      tl.set("#h1", { opacity: 1 }, 0.4);
+      w1.forEach((w, i) => tl.fromTo(w, { opacity: 0, y: 26, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.4, ease: "expo.out" }, 0.45 + i * 0.16 + (i > 2 ? 0.25 : 0)));
+      tl.to("#h1", { opacity: 0, filter: "blur(8px)", duration: 0.25, ease: "power2.in" }, 2.55);
+      tl.set("#h2", { opacity: 1 }, 2.85);
+      w2.forEach((w, i) => tl.fromTo(w, { opacity: 0, y: 26, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.4, ease: "expo.out" }, 2.9 + i * 0.14 + (i === 4 ? 0.2 : 0)));
+      tl.to("#h2", { opacity: 0, filter: "blur(8px)", duration: 0.25, ease: "power2.in" }, 4.5);
+      tl.to("#hookShade", { opacity: 0, duration: 0.3 }, 4.5);
+
+      // 2. the plane flies into the menu bar icon (4.6–6.0)
+      tl.to("#deskWrap", { opacity: 1, duration: 0.4, ease: "power1.out" }, 4.6);
+      cam(4.6, mb.cx - 40, mb.cy + 40, 3.0, 1.6, "power2.out");
+      tl.set("#mbPlane", { opacity: 0 }, 0);
+      tl.set("#flySnap", { opacity: 0 }, 4.7);
+      tl.set("#flyBox", { x: mb.cx - 190, y: mb.cy + 120, opacity: 1 }, 4.7);
+      tl.set("#flyP", { rotation: 0, scale: 1.4 }, 4.7);
+      tl.to("#flyBox", { x: mb.cx + 1, duration: 0.85, ease: "power2.inOut" }, 4.75);
+      tl.to("#flyBox", { y: mb.cy - 1, duration: 0.85, ease: "power3.inOut" }, 4.75);
+      tl.to("#flyP", { scale: 0.3, rotation: 8, duration: 0.85, ease: "power2.in" }, 4.75);
+      tl.set("#flyBox", { opacity: 0 }, 5.6);
+      tl.set("#mbPlane", { opacity: 1 }, 5.6);
+      tl.fromTo("#mbIcon", { scale: 1.35 }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, 5.6);
+      tl.to("#halo", { opacity: 1, duration: 0.3 }, 5.6);
+      caption("#c2", 5.75, 1.0);
+
+      // 3. click it: the TossOver menu (6.4–7.7)
+      move(6.3, mb.cx + 1, mb.cy + 3, 0.5, "expo.out");
+      press(6.85, "#mbIcon");
+      tl.set("#mbIcon", { backgroundColor: "rgba(255,255,255,.22)" }, 6.9);
+      tl.to("#menu1", { opacity: 1, scaleY: 1, duration: 0.18, ease: "power3.out" }, 6.92);
+      cam(6.9, mb.cx - 90, 120, 2.2, 0.6, "power2.inOut");
+      const mi1 = pos("#mi1");
+      move(7.2, mi1.x + 80, mi1.cy, 0.35);
+      tl.set("#hl1", { top: document.getElementById("mi1").offsetTop, opacity: 1 }, 7.55);
+      tl.set(["#mi1", "#mi1 span"], { color: "#fff" }, 7.55);
+      press(7.7);
+      tl.to(["#menu1", "#halo"], { opacity: 0, duration: 0.15 }, 7.8);
+      tl.set("#mbIcon", { backgroundColor: "rgba(255,255,255,0)" }, 7.8);
+
+      // 4. "Add to this tray": the plane leaves the menu bar, you box the design and add a note (7.8–11.0)
+      planeLeave(7.8, "#mbPlane", mb.cx, mb.cy, box1.x + box1.w * 0.7, box1.y - 30);
+      boxing(8.0, box1, "#strip1", (box1.x + st1.x + st1.w) / 2, box1.y + box1.h / 2, 1.7);
+      const f1 = pos("#strip1 .field"), add1 = pos("#add1");
+      move(9.55, f1.x + 40, f1.cy, 0.35, "expo.out");
+      press(9.95);
+      typeNote(10.0, "#tx1", "#car1", "#ph1", "#val1", 0.8);
+      move(10.75, add1.cx, add1.cy, 0.35, "expo.out");
+      press(11.15, "#add1");
+      tl.to(["#strip1", "#boxsvg"], { opacity: 0, duration: 0.2 }, 11.25);
+      // the plane brings the capture back to the menu bar
+      planeHome(11.3, box1, 0, mb.cx, mb.cy, "#mbPlane", "#mbIcon", [500, 200, 1.1]);
+
+      // 5. the floating button at the edge (12.6–14.0)
+      // close-up: the floating button. Drag it along the edge, then click it: the same menu as the menu bar (dot.swift)
+      cam(12.6, dot.cx - 150, dot.cy - 20, 2.7, 0.9, "power3.inOut");
+      caption("#c3", 12.9, 1.3);
+      move(12.7, dot.cx - 18, dot.cy + 22, 0.6, "power2.out");
+      move(13.3, dot.cx, dot.cy, 0.25, "power2.inOut");
+      press(13.55);
+      tl.to(["#dot", "#cursor"], { y: "-=70", duration: 0.4, ease: "power2.inOut" }, 13.6);
+      tl.to(["#dot", "#cursor"], { y: "+=70", duration: 0.4, ease: "power2.inOut" }, 14.05);
+      tl.to("#plane", { rotation: -14, duration: 0.15, yoyo: true, repeat: 1, transformOrigin: "50% 50%", ease: "sine.inOut" }, 13.05);
+
+      // 6. "Add to this tray" from the button: the plane leaves it, box Alex's feedback, note, add (all shifted +1.4 s at the end)
+      planeLeave(14.7, "#plane", dot.cx, dot.cy, box2.x + box2.w * 0.7, box2.y - 40);
+      cam(14.6, box2.cx, box2.cy + 40, 1.6, 0.5, "power2.inOut");
+      boxing(14.95, box2, "#strip2", box2.x + box2.w / 2 + 20, (box2.y + s2b) / 2 - 4, 1.45);
+      const f2 = pos("#strip2 .field"), add2 = pos("#add2");
+      move(16.5, f2.x + 40, f2.cy, 0.35, "expo.out");
+      press(16.9);
+      typeNote(16.95, "#tx2", "#car2", "#ph2", "#val2", 0.7);
+      move(17.6, add2.cx, add2.cy, 0.35, "expo.out");
+      press(18.0, "#add2");
+      tl.to(["#strip2", "#boxsvg"], { opacity: 0, duration: 0.2 }, 18.1);
+      planeHome(18.15, box2, 1, dot.cx, dot.cy, "#plane", "#dot", [600, 250, 1.1]);
+
+      // 7. ⌃⌥V in the AI chat: the whole tray in one paste (19.5–22.4)
+      const comp = pos("#comp2");
+      tl.fromTo("#wc2", { opacity: 0, scale: 0.97 }, { opacity: 1, scale: 1, duration: 0.35, ease: "power2.out" }, 19.4);
+      cam(19.4, comp.cx, comp.cy - 30, 1.45, 0.8, "power2.inOut");
+      move(19.4, comp.x + 60, comp.y + comp.h - 30, 0.6);
+      tl.to("#att1", { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 19.85);
+      tl.to("#att2", { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 19.95);
+      tl.to(".pl", { opacity: 1, duration: 0.16, stagger: 0.06, ease: "power2.out" }, 20.0);
+      tl.to("#cursor", { opacity: 0, duration: 0.2 }, 20.2);
+      caption("#c4", 19.9, 2.4);
+
+      // 8. quick cut: three more things worth a human look, one second each (22.45–25.45)
+      const Q0 = 22.45;
+      tl.to("#quick", { opacity: 1, duration: 0.2 }, Q0);
+      caption("#c5", Q0 + 0.15, 2.7);
+      ["#q1", "#q2", "#q3"].forEach((q, i) => {
+        const t = Q0 + i * 1.0;
+        tl.set(q, { opacity: 1 }, t);
+        tl.fromTo(q, { scale: 1.05 }, { scale: 1, duration: 1.0, ease: "power1.out" }, t);
+        tl.to(q + " .qbox", { clipPath: "inset(0 0% 0% 0)", duration: 0.35, ease: "power2.out" }, t + 0.08);
+        tl.fromTo(q + " .qnote", { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.2, ease: "expo.out" }, t + 0.42);
+        tl.fromTo(q + " .qp", { opacity: 1, x: 0, y: 0, scale: 0.8 }, { x: 110, y: -150, scale: 0.4, duration: 0.32, ease: "power2.in" }, t + 0.62);
+        tl.to(q + " .qp", { opacity: 0, duration: 0.08 }, t + 0.9);
+        if (i < 2) tl.set(q, { opacity: 0 }, t + 1.0);
+      });
+      tl.set("#cursor", { opacity: 0 }, Q0);
+      const E = 25.45;
+
+      if (ENDING === "menubar") {
+        // 9A. back on the Mac: the camera finds the menu bar, the TossOver menu shows the name and the link
+        tl.set("#wc2", { opacity: 0 }, Q0 + 0.3);
+        camSet(Q0 + 0.3, 480, 270, 1.0);
+        tl.set("#deskDim", { opacity: 0.55 }, Q0 + 0.3);
+        tl.to("#quick", { opacity: 0, duration: 0.2, ease: "power1.in" }, E);
+        const em = pos("#endMenu");
+        cam(E + 0.1, em.cx - 20, 100, 2.25, 1.2, "power3.inOut");
+        tl.to("#halo", { opacity: 1, duration: 0.3 }, E + 0.9);
+        tl.fromTo("#mbIcon", { scale: 1.35 }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, E + 0.9);
+        tl.set("#mbIcon", { backgroundColor: "rgba(255,255,255,.22)" }, E + 1.15);
+        tl.fromTo("#endMenu", { opacity: 0, scaleY: 0.9 }, { opacity: 1, scaleY: 1, duration: 0.22, ease: "power3.out" }, E + 1.2);
+        tl.fromTo("#endMenu .row", { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.3, ease: "expo.out" }, E + 1.3);
+        tl.fromTo("#emLine", { opacity: 0 }, { opacity: 1, duration: 0.3 }, E + 1.55);
+        tl.fromTo("#emUrl", { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.3, ease: "expo.out", transformOrigin: "0 50%" }, E + 1.8);
+      } else {
+        // 9B. back to the hook's card stack: the plane lands on top, the name and the link appear
+        tl.to("#bookend", { opacity: 1, duration: 0.4, ease: "power1.inOut" }, E);
+        tl.set("#deskWrap", { opacity: 0 }, E + 0.4);
+        tl.set("#endPlane", { x: 260, y: 300, scale: 2.6, rotation: -8, opacity: 1 }, E + 0.35);
+        tl.to("#endPlane", { x: 1150, duration: 1.0, ease: "power2.inOut" }, E + 0.35);
+        tl.to("#endPlane", { y: 520, duration: 0.5, ease: "power1.out" }, E + 0.35);
+        tl.to("#endPlane", { y: 598, duration: 0.5, ease: "power2.in" }, E + 0.85);
+        tl.to("#endPlane", { scale: 2.0, rotation: 0, duration: 1.0, ease: "power2.out" }, E + 0.35);
+        tl.to("#endPlane", { y: 586, duration: 0.12, yoyo: true, repeat: 1, ease: "power1.out" }, E + 1.36);
+        tl.fromTo("#bkName", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.5, ease: "power3.out" }, E + 1.4);
+        tl.fromTo("#bkLine", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.35 }, E + 1.75);
+        tl.fromTo("#bkUrl", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35, ease: "expo.out" }, E + 2.1);
+      }
+      tl.set({}, {}, 31);
+      // make room for the floating-button menu: everything from 14.25 s on moves 1.4 s later
+      tl.shiftChildren(1.4, false, 14.25);
+      // the button's menu fills the room made above (14.55–15.6), added after the shift so it stays put
+      press(14.55, "#dot");
+      const m2 = pos("#menu2"), mi2 = pos("#mi2");
+      tl.fromTo("#menu2", { opacity: 0, scaleY: 0.9 }, { opacity: 1, scaleY: 1, duration: 0.18, ease: "power3.out" }, 14.62);
+      cam(14.55, m2.cx + 60, m2.cy - 10, 1.85, 0.55, "power2.inOut");
+      caption("#c3b", 14.65, 1.3);
+      move(14.95, mi2.x + 90, mi2.cy, 0.35);
+      tl.set("#hl2", { top: document.getElementById("mi2").offsetTop, opacity: 1 }, 15.3);
+      tl.set(["#mi2", "#mi2 span"], { color: "#fff" }, 15.3);
+      press(15.45);
+      tl.to("#menu2", { opacity: 0, duration: 0.15 }, 15.55);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
