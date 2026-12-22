@@ -10,6 +10,6 @@ Menus (`Menus/Dark/Regular`): rounded glass panel; rows 24 pt high, 7 pt radius 
 
 Window (`Windows/Light/Unified Toolbar + Title + Sidebar/Active`): radius 16 pt, smooth corners; fill #FFFFFF; shadows `0 0 1px rgba(0,0,0,.8), 0 36px 100px rgba(0,0,0,.4)`. A unified toolbar holds the traffic lights, a sidebar toggle, back/forward buttons in a capsule, the title with a subtitle, grouped round toolbar buttons and a search field. The sidebar is translucent and floats inset, with rounded selected rows.
 
-Wallpapers in the kit are purple; the ad uses black or a neutral background instead (Casey's rule).
+Wallpapers in the kit are purple; the ad uses black or a neutral background instead.
 
 Pages still to read when building: Colors, Materials, Notifications, Pointers, Titlebars and Toolbars.
